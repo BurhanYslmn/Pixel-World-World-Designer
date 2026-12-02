@@ -2,1749 +2,468 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#020617">
-  <title>Pixel Worlds | World Designer</title>
-  <link rel="stylesheet" href="./styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World Designer</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { min-height: 100%; }
-    .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .pixelated { image-rendering: pixelated; }
-    .selected-item { border-color: #22d3ee !important; box-shadow: 0 0 0 2px #22d3ee55; }
-    .disabled-tool { opacity: .4; pointer-events: none; }
-    #designer { display: flex; flex-direction: column; width: 100%; }
-    #designerHeader { flex: 0 0 auto; }
-    #canvasViewport { touch-action: none; overscroll-behavior: contain; width: 100%; min-width: 0; flex: 0 0 auto; }
-    #resultCanvas { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; }
-    #canvasViewport.is-panning { cursor: grabbing; }
-    #selectionOverlay {
-      position: absolute; pointer-events: none; z-index: 3;
-      border: 2px solid #22d3ee; background: #008cff33;
-      box-shadow: inset 0 0 0 1px #0c4a6e, 0 0 10px #22d3ee55;
-    }
-    #selectionOverlay span {
-      position: absolute; top: 0; left: 0; transform: translateY(-100%);
-      background: #0891b2; color: white; padding: 2px 5px;
-      font: bold 11px sans-serif; white-space: nowrap;
-    }
-    #clonePreview {
-      position: absolute; z-index: 5; pointer-events: none;
-      border: 2px dashed #34d399; background: #10b98122;
-      box-shadow: 0 0 0 2px #064e3b, 0 0 18px #34d39988;
-    }
-    #clonePreviewCanvas { display: block; width: 100%; height: 100%; opacity: .78; image-rendering: pixelated; }
-    #clonePreviewActions { position: absolute; top: -39px; left: calc(100% + 6px); display: flex; gap: 6px; pointer-events: auto; }
-    #clonePreviewActions button { display: grid; place-items: center; height: 34px; width: 38px;
-      border: 1px solid #ffffff66; border-radius: 8px; color: #fff; font: 800 20px sans-serif;
-      box-shadow: 0 2px 10px #000b; cursor: pointer; touch-action: manipulation; }
-    #confirmCloneBtn { background: #059669; }
-    #cancelCloneBtn { background: #be123c; }
-    #assetPanel { transition: transform .2s ease; }
-    #assetPanel #assetGrid { min-height: 0; }
-    @media (min-width: 640px) { #dimensionsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    body.app-fullscreen { overflow: hidden; }
-    body.app-fullscreen #app { width: 100vw; max-width: none; height: 100dvh; padding: .5rem; }
-    body.app-fullscreen #layout { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-    body.app-fullscreen #mainCard { height: 100%; min-height: 0; overflow: hidden; padding: .5rem; }
-    body.app-fullscreen #title,
-    body.app-fullscreen #worldSettings,
-    body.app-fullscreen #reportSection,
-    body.app-fullscreen #footer { display: none !important; }
-    body.app-fullscreen #designer { display: flex; height: 100%; flex-direction: column; }
-    body.app-fullscreen #designerHeader { flex: 0 0 auto; }
-    body.app-fullscreen #canvasViewport { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
-    body.app-fullscreen #toolsPanel,
-    body.app-fullscreen #assetPanel { max-height: calc(100dvh - 1rem); }
-    @media (max-width: 1023px) {
-      body.planner-mode #assetPanel {
-        display: flex; flex-direction: column; overflow: hidden;
-        position: fixed; left: .5rem; right: .5rem;
-        bottom: max(.5rem, env(safe-area-inset-bottom)); z-index: 70;
-        max-height: min(72dvh, 620px);
-        transform: translateY(calc(100% + 1.5rem));
-        box-shadow: 0 -18px 45px #0009;
-      }
-      body.planner-mode #assetGrid { flex: 1 1 auto; overflow-y: auto; min-height: 100px; }
-      body.planner-mode #assetPanel > :not(#assetGrid) { flex: 0 0 auto; }
-      body.planner-mode.asset-panel-open #assetPanel { transform: translateY(0); }
-      body.planner-mode #assetPanelToggle { display: flex; }
-      body.planner-mode.asset-panel-open #assetPanelToggle { display: none; }
-      body.app-fullscreen #toolsPanel { position: absolute; left: .5rem; right: .5rem; top: .5rem; z-index: 40; }
-      body.app-fullscreen #mainCard { padding-top: 7.75rem; }
-    }
-    @media (max-width: 480px) {
-      #toolsPanel .tool-label { display: none; }
-      #toolsPanel .tool-btn { min-width: 0; padding-left: 0; padding-right: 0; }
-    }
-
-    /* Compact mobile workspace: the canvas stays visible, menus slide over it. */
-    #mobileDock, #mobileBackdrop, #closeToolsPanelBtn,
-    #openSettingsBtn, #mobileUndoBtn { display: none; }
-    @media (max-width: 1023px) {
-      :root { --mobile-dock-height: 56px; --mobile-drawer-top: 110px; }
-      html, body { height: 100%; overflow: hidden; }
-      #app, body.app-fullscreen #app {
-        width: 100%; max-width: none; height: 100dvh; margin: 0;
-        padding: 5px 5px calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
-      }
-      #layout, body.app-fullscreen #layout { display: block; height: 100%; min-height: 0; }
-      #mainCard, body.app-fullscreen #mainCard {
-        display: flex; flex-direction: column; height: 100%; min-height: 0;
-        padding: 0; border: 0; box-shadow: none; background: transparent;
-      }
-      #title, #footer, #reportSection, #designer > p { display: none !important; }
-      #designer, body.app-fullscreen #designer {
-        display: flex; flex: 1 1 auto; flex-direction: column;
-        height: 100%; min-height: 0;
-      }
-      #designerHeader {
-        display: flex; flex-wrap: wrap; align-items: center;
-        justify-content: space-between; gap: 4px; padding: 6px;
-        margin-bottom: 5px; min-height: 40px;
-      }
-      #designerHeader > div:first-child { min-width: 90px; flex: 1 1 90px; }
-      #designerHeader strong { font-size: 12px; }
-      #selectionLabel { max-width: 100%; font-size: 10px; }
-      #designerHeader .designer-controls { gap: 3px; }
-      #designerHeader .designer-controls button {
-        min-height: 30px; padding: 5px 7px; font-size: 11px;
-      }
-      #openSettingsBtn, #mobileUndoBtn {
-        display: inline-flex; align-items: center; justify-content: center;
-      }
-      #canvasViewport, body.app-fullscreen #canvasViewport {
-        flex: 1 1 auto; min-height: 0; height: auto; max-height: none;
-      }
-      #mobileDock {
-        position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-        display: flex; gap: 8px; align-items: flex-start;
-        height: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom));
-        padding: 6px 9px calc(6px + env(safe-area-inset-bottom));
-        background: #0f172a; border-top: 1px solid #334155;
-      }
-      #mobileDock button {
-        flex: 1; height: 40px; border: 1px solid #475569;
-        border-radius: 10px; background: #1e293b;
-        color: #86efac; font-size: 12px; font-weight: 700;
-      }
-      #mobileDock button.selected-item { border-color: #22d3ee; }
-      #mobileBackdrop {
-        position: fixed; inset: 0; z-index: 60;
-        background: #02061766;
-      }
-      body.tools-panel-open #mobileBackdrop,
-      body.asset-panel-open #mobileBackdrop,
-      body.settings-panel-open #mobileBackdrop { display: block; }
-      #toolsPanel, body.app-fullscreen #toolsPanel, body.planner-mode #toolsPanel {
-        display: flex; flex-direction: column; overflow-y: auto;
-        position: fixed; z-index: 85;
-        top: var(--mobile-drawer-top); bottom: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom) + 5px);
-        left: 6px; right: auto;
-        width: clamp(148px, 52vw, 230px); max-width: calc(100vw - 12px);
-        max-height: none; padding: 9px;
-        transform: translateX(calc(-100% - 16px));
-        opacity: 0; pointer-events: none;
-        transition: transform .18s ease, opacity .18s ease;
-      }
-      body.tools-panel-open #toolsPanel {
-        transform: translateX(0); opacity: 1; pointer-events: auto;
-      }
-      #toolsPanel h2 { font-size: 12px; }
-      #toolsButtons { grid-template-columns: 1fr; gap: 5px; margin-top: 8px; }
-      #toolsPanel .tool-btn { min-width: 0; min-height: 32px; padding: 5px 4px; font-size: 11px; }
-      #toolsPanel .tool-label { display: inline !important; }
-      #toolsPanel label { padding: 7px 4px; font-size: 10px; }
-      #toolsPanel p { font-size: 10px; line-height: 1.35; }
-      #usedAssetsSection { display: block; margin-top: 10px; }
-      #usedPalette { gap: 4px; margin-top: 6px; }
-      #usedPalette button { width: 30px; height: 30px; }
-      #closeToolsPanelBtn {
-        display: inline-flex; align-items: center; justify-content: center;
-        width: 28px; height: 28px; border-radius: 6px;
-        background: #334155; color: white; font-size: 20px;
-      }
-      body.planner-mode #assetPanel, body.app-fullscreen #assetPanel {
-        display: flex; flex-direction: column; overflow: hidden;
-        position: fixed; z-index: 85;
-        top: var(--mobile-drawer-top); bottom: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom) + 5px);
-        left: auto; right: 6px;
-        width: clamp(175px, 60vw, 272px); max-width: calc(100vw - 12px);
-        height: auto; max-height: none; padding: 9px;
-        transform: translateX(calc(100% + 16px));
-        opacity: 0; pointer-events: none;
-        transition: transform .18s ease, opacity .18s ease;
-      }
-      body.planner-mode.asset-panel-open #assetPanel {
-        transform: translateX(0); opacity: 1; pointer-events: auto;
-      }
-      #assetPanel h2 { font-size: 12px; }
-      #assetCategories { gap: 4px; margin-top: 8px; }
-      #assetCategories button { padding: 6px 2px; font-size: 9px; line-height: 1.2; }
-      #assetPanel #assetSearch { padding: 7px; font-size: 11px; }
-      #assetPanel #assetGrid, body.planner-mode #assetGrid {
-        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-        flex: 1 1 auto; align-content: start;
-        min-height: 0; gap: 5px; margin-top: 8px;
-        overflow-y: auto;
-      }
-      #assetPanel > div:last-child { margin-top: 6px; }
-      body.planner-mode #assetPanelToggle { display: none !important; }
-      #worldSettings {
-        display: none; position: fixed; z-index: 95;
-        top: var(--mobile-drawer-top); bottom: calc(var(--mobile-dock-height) + env(safe-area-inset-bottom) + 5px);
-        left: 8px; right: 8px; width: auto; max-width: 520px; margin: 0 auto;
-        overflow-y: auto; padding: 12px; box-shadow: 0 12px 32px #000c;
-      }
-      #worldSettings[open], body.app-fullscreen #worldSettings[open] { display: block !important; }
-    }
-    @media (max-width: 1023px) and (orientation: landscape) {
-      :root { --mobile-dock-height: 49px; }
-      #designerHeader { flex-wrap: nowrap; padding: 4px 7px; min-height: 38px; }
-      #designerHeader .designer-controls button { padding: 4px 8px; min-height: 28px; }
-      #mobileDock { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
-      #mobileDock button { height: 36px; }
-      #toolsPanel, body.app-fullscreen #toolsPanel { width: min(220px, 42vw); }
-      body.planner-mode #assetPanel, body.app-fullscreen #assetPanel { width: min(250px, 43vw); }
-    }
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#e7eefc;background:#0c1220;color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh}
+    button,input{font:inherit}
+    button{cursor:pointer;color:inherit;background:#222f45;border:1px solid #394a63;border-radius:9px;padding:9px 12px;font-weight:600;font-size:12px;transition:background .12s,border-color .12s}
+    button:hover:not(:disabled){background:#30435d;border-color:#6484ae}
+    button:disabled{cursor:not-allowed;opacity:.42}
+    button:focus-visible,input:focus-visible{outline:2px solid #84b7ff;outline-offset:2px}
+    .primary{background:#3678dc;border-color:#448aea;color:white}
+    .primary:hover:not(:disabled){background:#4b90ee}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;border-bottom:1px solid #26364e;background:#111b2c;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+    .logo{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(135deg,#63a8f7,#7a6ce1);color:#fff;font-size:22px;font-weight:700}
+    .brand strong{display:block;font-size:15px;letter-spacing:.1px}
+    .brand small{display:block;color:#8e9eb7;font-size:11px;margin-top:2px}
+    .actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    .layout{display:grid;grid-template-columns:272px minmax(0,1fr);height:calc(100vh - 65px);min-height:510px}
+    .sidebar{background:#121c2d;border-right:1px solid #26364e;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:13px}
+    .panel{background:#19253a;border:1px solid #293c55;border-radius:12px;padding:14px}
+    .panel h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:#a8b8d3}
+    .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+    .tool{padding:11px 7px;text-align:center;color:#bccbe2}
+    .tool.active{background:#25518a;border-color:#5e9fee;color:#fff}
+    .tool .symbol{font-size:16px;display:block;margin-bottom:4px;line-height:1}
+    .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:0 0 13px}
+    .swatch{padding:0;aspect-ratio:1;width:100%;border:2px solid #506076;border-radius:8px}
+    .swatch.active{outline:2px solid #dae9ff;outline-offset:2px}
+    .field{margin-top:11px}
+    .field-title{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:7px;font-size:12px;color:#c5d2e6}
+    .field-title output{color:#93beff;font-weight:700}
+    input[type=range]{width:100%;margin:0;accent-color:#569dff;cursor:pointer}
+    input[type=color]{width:43px;height:30px;border:1px solid #53657e;border-radius:6px;padding:2px;background:transparent;cursor:pointer}
+    .color-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#c3d1e5}
+    .image-preview{height:143px;display:grid;place-items:center;border:1px dashed #4b6383;border-radius:9px;overflow:hidden;background-color:#1a283a;background-image:linear-gradient(45deg,#253549 25%,transparent 25%),linear-gradient(-45deg,#253549 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#253549 75%),linear-gradient(-45deg,transparent 75%,#253549 75%);background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0}
+    .image-preview img{width:100%;height:100%;object-fit:contain}
+    .image-preview p{text-align:center;font-size:12px;padding:16px;color:#9babc2;line-height:1.6}
+    .muted{font-size:11px;line-height:1.55;color:#99aac4;margin:9px 0 0}
+    .workspace{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0d1421}
+    .mapbar{height:51px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;background:#142034;border-bottom:1px solid #293b54;flex-wrap:wrap}
+    .mapbar strong{font-size:12px}
+    .mapbar small{font-size:11px;color:#95a7c1;margin-left:8px}
+    .map-controls{display:flex;align-items:center;gap:8px;font-size:12px;color:#c4d1e5}
+    .map-controls button{padding:5px 10px;min-width:33px}
+    #zoomLabel{min-width:43px;text-align:center;font-variant-numeric:tabular-nums}
+    .checkbox{display:flex;align-items:center;gap:4px;margin-right:10px;white-space:nowrap}
+    .checkbox input{accent-color:#5b9fff}
+    .viewport{flex:1;min-height:0;overflow:auto;padding:26px;background:radial-gradient(circle at center,#192742 0%,#101a2c 76%)}
+    .mapwrap{position:relative;margin:auto;border:1px solid #5c718d;box-shadow:0 15px 45px #020611a8;background:#132036;line-height:0}
+    #worldCanvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair}
+    #worldCanvas.hand{cursor:grab}
+    #worldCanvas.grabbing{cursor:grabbing}
+    .guide{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(85%,350px);padding:17px 20px;text-align:center;background:#101a2ef0;border:1px solid #46628a;border-radius:12px;pointer-events:none;line-height:1.7;box-shadow:0 10px 30px #060e2080;color:#aec2de;font-size:13px}
+    .guide strong{display:block;color:#ecf4ff;font-size:14px;margin-bottom:5px}
+    .status{padding:10px 16px;border-top:1px solid #293b54;background:#121e31;min-height:40px;color:#a8c0df;font-size:12px;line-height:1.5}
+    .status[data-error=true]{color:#ffb3aa}
+    .hidden{display:none!important}
+    @media(max-width:850px){.layout{grid-template-columns:230px minmax(0,1fr)}.top{padding:12px}.sidebar{padding:10px}.panel{padding:10px}}
+    @media(max-width:620px){.layout{display:flex;flex-direction:column;height:auto;min-height:0}.sidebar{order:2;overflow:visible}.workspace{order:1;height:65vh;min-height:380px}.mapbar{height:auto;min-height:51px}.viewport{padding:14px}.top{align-items:stretch}.actions{width:100%}.actions button{flex:1 1 auto}.toolgrid{grid-template-columns:repeat(4,1fr)}}
   </style>
 </head>
-<body class="planner-mode m-0 overflow-x-hidden bg-slate-950 font-sans text-white">
-  <div id="app" class="mx-auto w-full max-w-[1900px] p-2 sm:p-3">
-    <div id="layout" class="grid grid-cols-1 gap-3 lg:grid-cols-[190px_minmax(0,1fr)_300px] xl:grid-cols-[220px_minmax(0,1fr)_320px]">
-      <aside id="toolsPanel" class="rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-xl lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:overflow-y-auto">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-700 pb-2">
-          <h2 class="text-sm font-bold text-green-400 sm:text-base">🛠 <span data-i18n="tools">Tools</span></h2>
-          <div class="flex items-center gap-1">
-            <select id="languageSelect" aria-label="Language / Dil" class="rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-xs font-bold text-slate-100">
-              <option value="tr">TR</option><option value="en">EN</option>
-            </select>
-            <button id="closeToolsPanelBtn" type="button" data-i18n-aria="close" aria-label="Close" title="Close">×</button>
-          </div>
-        </div>
-        <div id="toolsButtons" class="mt-3 grid grid-cols-5 gap-1.5 lg:grid-cols-1 lg:gap-2">
-          <button id="panBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="moveTitle" title="Move / Pan" data-i18n-aria="move" aria-label="Move">✋ <span class="tool-label" data-i18n="move">Move</span></button>
-          <button id="eraserBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="eraser" title="Eraser" data-i18n-aria="eraser" aria-label="Eraser">🧹 <span class="tool-label" data-i18n="eraser">Eraser</span></button>
-          <button id="pickerBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="pickerTitle" title="Color Picker" data-i18n-aria="pickerTitle" aria-label="Color Picker">💧 <span class="tool-label" data-i18n="picker">Picker</span></button>
-          <button id="cloneBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="cloneTitle" title="Select and clone area" data-i18n-aria="cloneTitle" aria-label="Clone area">▣ <span class="tool-label" data-i18n="clone">Clone</span></button>
-          <button id="undoBtn" type="button" class="tool-btn disabled-tool rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="undoTitle" title="Undo / Ctrl+Z" data-i18n-aria="undo" aria-label="Undo">↶ <span class="tool-label" data-i18n="undo">Undo</span></button>
-        </div>
-        <label class="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-300 lg:justify-start sm:text-sm">
-          <input id="stackToggle" type="checkbox" class="h-4 w-4 accent-cyan-500">
-          <span data-i18n="stackBlocks">Stack Blocks</span>
-        </label>
-        <p class="mt-2 text-xs text-slate-400" data-i18n="cloneHelp">Clone: drag to select, position the copy, then confirm with ✓.</p>
-        <div id="usedAssetsSection" class="mt-4 hidden lg:block">
-          <h2 class="border-b border-slate-700 pb-2 text-sm font-bold text-green-400" data-i18n="usedAssets">Used Assets</h2>
-          <div id="usedPalette" class="mt-3 flex flex-wrap gap-2"></div>
-        </div>
-      </aside>
-
-      <main id="mainCard" class="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-3 shadow-2xl sm:p-4">
-        <h1 id="title" class="mb-4 text-center text-xl font-bold text-green-400 sm:text-2xl">Pixel Worlds — <span data-i18n="designer">World Designer</span></h1>
-        <details id="worldSettings" class="mb-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
-          <summary class="cursor-pointer text-sm font-bold text-slate-200" data-i18n="settings">World Settings &amp; Project</summary>
-          <div id="dimensionsGrid" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label class="text-xs font-bold text-slate-300"><span data-i18n="widthBlocks">Width (Blocks)</span>
-              <input id="gridWidth" type="number" value="80" min="8" max="128" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white">
-            </label>
-            <label class="text-xs font-bold text-slate-300"><span data-i18n="heightBlocks">Height (Blocks)</span>
-              <input id="gridHeight" type="number" value="57" min="8" max="128" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white">
-            </label>
-            <label class="col-span-2 text-xs font-bold text-slate-300 sm:col-span-1"><span data-i18n="outputWidth">Output Width (px)</span>
-              <input id="outputWidth" type="number" value="2560" min="16" max="4096" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white">
-            </label>
-          </div>
-          <p id="sizeLabel" class="mt-2 text-xs text-slate-500">Varsayılan: 80 × 57 blok → 2560 × 1920 piksel</p>
-          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <button id="createGridBtn" type="button" class="rounded-lg bg-green-600 px-2 py-2.5 text-xs font-bold hover:bg-green-500 sm:text-sm"><span data-i18n="newWorld">New World</span></button>
-            <label for="jsonInput" class="flex cursor-pointer items-center justify-center rounded-lg bg-slate-700 px-2 py-2.5 text-center text-xs font-bold hover:bg-slate-600 sm:text-sm"><span data-i18n="loadProject">Load Project</span></label>
-            <input id="jsonInput" type="file" accept=".json,application/json" class="hidden">
-            <button id="saveProjectBtn" type="button" class="rounded-lg bg-sky-600 px-2 py-2.5 text-xs font-bold hover:bg-sky-500 sm:text-sm"><span data-i18n="saveProject">Save Project</span></button>
-            <button id="saveImageBtn" type="button" class="rounded-lg bg-sky-600 px-2 py-2.5 text-xs font-bold hover:bg-sky-500 sm:text-sm"><span data-i18n="savePNG">Save PNG</span></button>
-          </div>
-          <div class="mt-3 flex flex-wrap items-end gap-2">
-            <label class="min-w-0 flex-1 text-xs font-bold text-slate-300"><span data-i18n="uploadImages">Upload Custom Images</span>
-              <input id="blockInput" type="file" accept="image/*" multiple class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 file:mr-2 file:border-0 file:bg-slate-700 file:px-2 file:py-2 file:text-white">
-            </label>
-            <label class="w-32 text-xs font-bold text-slate-300"><span data-i18n="category">Category</span>
-              <select id="uploadCategory" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white">
-                <option value="blocks" data-i18n="catBlocks">Blocks</option>
-                <option value="backgrounds" data-i18n="catBackgrounds">Backgrounds</option>
-                <option value="props" data-i18n="catProps">Props</option>
-              </select>
-            </label>
-          </div>
-          <div id="blockPreview" class="no-scrollbar mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto"></div>
-          <label class="mt-2 block text-xs font-bold text-slate-300"><span data-i18n="customBG">Custom World Background (Optional)</span>
-            <input id="worldBackgroundInput" type="file" accept="image/*" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 file:mr-2 file:border-0 file:bg-slate-700 file:px-2 file:py-2 file:text-white">
-          </label>
-          <div class="mt-4 rounded-xl border border-cyan-900/70 bg-slate-900/70 p-3">
-            <h3 class="text-sm font-bold text-cyan-300" data-i18n="autoRecreateTitle">Auto Recreate from Screenshot (Beta)</h3>
-            <p class="mt-1 text-[11px] leading-5 text-slate-400" data-i18n="autoRecreateHelp">Upload a clean world screenshot. The app will try to place the closest assets into the current grid size.</p>
-            <label class="mt-2 block text-xs font-bold text-slate-300"><span data-i18n="importScreenshot">Reference Screenshot</span>
-              <input id="referenceImportInput" type="file" accept="image/*" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 file:mr-2 file:border-0 file:bg-slate-700 file:px-2 file:py-2 file:text-white">
-            </label>
-            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300">
-                <input id="importBlocksToggle" type="checkbox" class="h-4 w-4 accent-cyan-500" checked>
-                <span data-i18n="useBlocks">Use Blocks</span>
-              </label>
-              <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300">
-                <input id="importBackgroundsToggle" type="checkbox" class="h-4 w-4 accent-cyan-500" checked>
-                <span data-i18n="useBackgrounds">Use Backgrounds</span>
-              </label>
-              <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300">
-                <input id="importPropsToggle" type="checkbox" class="h-4 w-4 accent-cyan-500">
-                <span data-i18n="useProps">Use Props</span>
-              </label>
-            </div>
-            <button id="autoRecreateBtn" type="button" class="mt-3 w-full rounded-lg bg-cyan-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-cyan-500 sm:text-sm"><span data-i18n="autoRecreateBtn">Auto Recreate World</span></button>
-          </div>
-        </details>
-
-        <section id="designer" class="flex min-w-0 flex-col">
-          <div id="designerHeader" class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950 p-2 sm:p-3">
-            <div class="min-w-0">
-              <strong class="block text-sm text-slate-200 sm:text-base" data-i18n="designer">World Designer</strong>
-              <span id="selectionLabel" class="block max-w-[65vw] truncate text-xs text-slate-500" role="status">Katalogdan bir görsel seçin.</span>
-            </div>
-            <div class="designer-controls flex flex-wrap items-center justify-end gap-1.5">
-              <button id="mobileUndoBtn" type="button" class="rounded-lg bg-slate-700 px-2 py-2 text-sm font-bold" data-i18n-aria="undo" aria-label="Undo">↶</button>
-              <button id="zoomOutBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600" data-i18n-aria="zoomOut" aria-label="Zoom out">−</button>
-              <button id="fitBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold hover:bg-slate-600"><span data-i18n="fit">Fit</span></button>
-              <button id="zoomInBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600" data-i18n-aria="zoomIn" aria-label="Zoom in">+</button>
-              <button id="fullscreenBtn" type="button" class="rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold hover:bg-sky-500 sm:text-sm">⛶ <span data-i18n="fullscreen">Fullscreen</span></button>
-              <button id="openSettingsBtn" type="button" class="rounded-lg bg-slate-700 px-2 py-2 text-sm font-bold" data-i18n-title="settings" data-i18n-aria="settings" aria-label="Settings" title="Settings">⚙</button>
-            </div>
-          </div>
-          <div id="canvasViewport" class="no-scrollbar relative h-[66dvh] min-h-[360px] max-h-[780px] overflow-auto rounded-xl border border-slate-700 bg-slate-950">
-            <div id="canvasStage" class="relative min-h-full min-w-full">
-              <canvas id="resultCanvas" width="2560" height="1920" class="pixelated border border-slate-700 bg-slate-950" data-i18n-title="canvasTitle" title="World Designer canvas"></canvas>
-              <div id="selectionOverlay" class="hidden"><span id="selectionCount"></span></div>
-              <div id="clonePreview" class="hidden" aria-label="Clone preview">
-                <canvas id="clonePreviewCanvas" class="pixelated"></canvas>
-                <div id="clonePreviewActions">
-                  <button id="confirmCloneBtn" type="button" data-i18n-title="confirmClone" title="Confirm clone" data-i18n-aria="confirmClone" aria-label="Confirm clone">✓</button>
-                  <button id="cancelCloneBtn" type="button" data-i18n-title="cancelClone" title="Cancel clone" data-i18n-aria="cancelClone" aria-label="Cancel clone">×</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p class="mt-2 text-center text-[11px] text-slate-500 lg:hidden" data-i18n="mobileHelp">Tap to draw. Drag with Move to pan. Pinch to zoom. Clone: drag to select, then confirm ✓.</p>
-        </section>
-
-        <section id="reportSection" class="mt-5 hidden rounded-xl border border-slate-700 bg-slate-950 p-4">
-          <h2 class="border-b border-slate-700 pb-2 text-sm font-bold text-green-400" data-i18n="usedAssets">Used Assets</h2>
-          <div id="reportGrid" class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6"></div>
-        </section>
-        <footer id="footer" class="mt-6 border-t border-slate-700 pt-5 text-center">
-          <p class="text-sm text-slate-400"><span data-i18n="madeBy">Made By</span>: <strong class="text-white">Burhan</strong></p>
-          <div class="mt-3 flex flex-wrap justify-center gap-2">
-            <a href="https://www.instagram.com/burhanpw/" target="_blank" rel="noopener" class="rounded-lg bg-gradient-to-r from-orange-500 via-pink-600 to-purple-700 px-4 py-2 text-sm font-bold">Instagram</a>
-            <a href="https://discord.gg/tHA2dA6pYY" target="_blank" rel="noopener" class="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-bold">Discord</a>
-            <a href="https://github.com/BurhanYslmn/Pixel-World-World-Designer" target="_blank" rel="noopener" class="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-bold">GitHub</a>
-          </div>
-        </footer>
-      </main>
-
-      <aside id="assetPanel" class="min-w-0 overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-xl lg:sticky lg:top-3 lg:block lg:max-h-[calc(100dvh-1.5rem)]">
-        <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-          <div>
-            <h2 class="text-sm font-bold text-green-400 sm:text-base" data-i18n="assets">Pixel Worlds Assets</h2>
-            <p id="assetCountLabel" class="text-[11px] text-slate-500"></p>
-          </div>
-          <button id="closeAssetPanelBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold hover:bg-slate-600 lg:hidden"><span data-i18n="close">Close</span></button>
-        </div>
-        <div id="assetCategories" class="mt-3 grid grid-cols-2 gap-1.5"></div>
-        <div class="mt-3 flex gap-2">
-          <input id="assetSearch" type="search" data-i18n-placeholder="search" placeholder="Search assets..." class="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-cyan-500">
-          <button id="clearWorldBtn" type="button" class="hidden rounded-lg bg-slate-700 px-3 text-xs font-bold hover:bg-slate-600"><span data-i18n="clearBG">Clear BG</span></button>
-        </div>
-        <div id="assetGrid" class="no-scrollbar mt-3 grid min-h-[224px] grid-cols-5 content-start gap-2 overflow-y-auto"></div>
-        <div class="mt-3 flex items-center justify-between gap-2 text-xs text-slate-400">
-          <button id="assetPrevBtn" type="button" class="rounded-lg bg-sky-600 px-4 py-2 font-bold hover:bg-sky-500 disabled:opacity-40">‹</button>
-          <span id="assetPageLabel">1 / 1</span>
-          <button id="assetNextBtn" type="button" class="rounded-lg bg-sky-600 px-4 py-2 font-bold hover:bg-sky-500 disabled:opacity-40">›</button>
-        </div>
-      </aside>
+<body>
+  <header class="top">
+    <div class="brand"><div class="logo">W</div><div><strong>World Designer</strong><small>Görselden düzenlenebilir dünya haritası</small></div></div>
+    <div class="actions">
+      <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+      <input id="worldInput" type="file" accept=".json,application/json" hidden>
+      <button id="uploadBtn">Görsel Yükle</button>
+      <button id="generateBtn" class="primary" disabled>Dünyayı Otomatik Oluştur</button>
+      <button id="removeBgBtn" disabled>Remove Backgrounds</button>
+      <button id="openWorldBtn">JSON Aç</button>
+      <button id="saveWorldBtn">JSON Kaydet</button>
+      <button id="savePngBtn">PNG Dışa Aktar</button>
     </div>
-    <div id="mobileBackdrop" aria-hidden="true"></div>
-    <nav id="mobileDock" aria-label="World Designer panels">
-      <button id="mobileToolsBtn" type="button" aria-controls="toolsPanel" aria-expanded="false">🛠 <span data-i18n="tools">Tools</span></button>
-      <button id="mobileAssetsBtn" type="button" aria-controls="assetPanel" aria-expanded="false">🧱 <span data-i18n="assetsShort">Assets</span></button>
-    </nav>
-  </div>
-  <button id="assetPanelToggle" type="button" class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-50 hidden items-center gap-2 rounded-full bg-cyan-600 px-4 py-3 text-sm font-bold shadow-2xl hover:bg-cyan-500">🧱 <span data-i18n="assetsShort">Assets</span></button>
-  <script src="./assets-manifest.js"></script>
+  </header>
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Tools</h2>
+        <div class="toolgrid">
+          <button class="tool active" data-tool="brush" aria-pressed="true"><span class="symbol">✎</span>Fırça</button>
+          <button class="tool" data-tool="eraser" aria-pressed="false"><span class="symbol">⌫</span>Silgi</button>
+          <button class="tool" data-tool="fill" aria-pressed="false"><span class="symbol">◩</span>Doldur</button>
+          <button class="tool" data-tool="picker" aria-pressed="false"><span class="symbol">◉</span>Renk Al</button>
+          <button class="tool" data-tool="hand" aria-pressed="false"><span class="symbol">✥</span>Kaydır</button>
+          <button id="clearBtn" class="tool"><span class="symbol">×</span>Temizle</button>
+        </div>
+        <div class="field">
+          <div class="field-title"><label for="brushSize">Fırça boyutu</label><output id="brushValue">1 × 1</output></div>
+          <input id="brushSize" type="range" min="1" max="12" value="1">
+        </div>
+        <div class="field">
+          <div class="field-title"><label for="eraserSize">Silgi boyutu</label><output id="eraserValue">1 × 1</output></div>
+          <input id="eraserSize" type="range" min="1" max="12" value="1">
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Renkler</h2>
+        <div class="swatches" id="swatches"></div>
+        <div class="color-row"><label for="colorInput">Özel renk</label><input id="colorInput" type="color" value="#71b458"></div>
+      </section>
+      <section class="panel">
+        <h2>Kaynak Görsel</h2>
+        <div class="image-preview"><img id="preview" class="hidden" alt="Yüklenen görselin önizlemesi"><p id="noImage">Henüz görsel yüklenmedi.<br>PNG, JPG veya WebP seçin.</p></div>
+        <p id="imageMeta" class="muted">Görsel 80 sütun × 60 satıra ölçeklenir; son 3 satır işlenmez.</p>
+        <div class="field">
+          <div class="field-title"><label for="tolerance">Arka plan silme toleransı</label><output id="toleranceValue">32</output></div>
+          <input id="tolerance" type="range" min="0" max="120" value="32">
+        </div>
+        <p class="muted">Remove Backgrounds, görselin kenarına bağlı ve sol üst köşeye yakın renkteki arka planı şeffaflaştırır. Değişiklik dünya haritasına da uygulanır.</p>
+      </section>
+      <section class="panel">
+        <h2>İşlemler</h2>
+        <div class="toolgrid"><button id="undoBtn" disabled>↶ Geri Al</button><button id="redoBtn" disabled>↷ İleri Al</button></div>
+        <p class="muted">Harita: 80 × 57 hücre. Fırça, silgi ve doldurma ile düzenleyin. Ctrl+Z / Ctrl+Y kısayollarını kullanabilirsiniz.</p>
+      </section>
+    </aside>
+    <section class="workspace">
+      <div class="mapbar">
+        <div><strong>Dünya Haritası</strong><small id="mapMeta">80 × 57 hücre • boş</small></div>
+        <div class="map-controls">
+          <label class="checkbox"><input id="gridToggle" type="checkbox" checked>Izgara</label>
+          <button id="zoomOutBtn" title="Uzaklaştır">−</button><span id="zoomLabel">100%</span><button id="zoomInBtn" title="Yakınlaştır">+</button><button id="fitBtn">Sığdır</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="mapwrap" id="mapwrap">
+          <canvas id="worldCanvas" width="1280" height="912" aria-label="Düzenlenebilir dünya haritası"></canvas>
+          <div class="guide" id="guide"><strong>Harita düzenlemeye hazır</strong>Önce Görsel Yükle, ardından Dünyayı Otomatik Oluştur seçeneğine basın. Dilerseniz haritayı elle de çizebilirsiniz.</div>
+        </div>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite">Hazır. Bir görsel yükleyin veya haritada çizime başlayın.</div>
+    </section>
+  </main>
   <script>
-    'use strict';
-    const $ = id => document.getElementById(id);
-    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-    const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const uid = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-    const PAGE_SIZE = 20;
-    const MAX_UNDO = 150;
-    const DRAG_LIMIT = 5;
-    const CATEGORY = {
-      blocks: { label: 'Blocks', folder: 'Blocks', layer: 1 },
-      backgrounds: { label: 'Backgrounds', folder: 'Backgrounds', layer: 0 },
-      props: { label: 'Props', folder: 'Props', layer: 2 },
-      worlds: { label: 'Worlds', folder: 'Orbs', layer: -1 }
-    };
-    const el = Object.fromEntries([
-      'app', 'toolsPanel', 'languageSelect', 'panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn', 'undoBtn',
-      'mobileDock', 'mobileBackdrop', 'mobileToolsBtn', 'mobileAssetsBtn', 'closeToolsPanelBtn', 'openSettingsBtn', 'mobileUndoBtn', 'worldSettings',
-      'stackToggle', 'usedPalette', 'gridWidth', 'gridHeight', 'outputWidth', 'sizeLabel',
-      'createGridBtn', 'jsonInput', 'saveImageBtn', 'saveProjectBtn',
-      'blockInput', 'blockPreview', 'uploadCategory', 'worldBackgroundInput',
-      'referenceImportInput', 'importBlocksToggle', 'importBackgroundsToggle', 'importPropsToggle', 'autoRecreateBtn',
-      'designer', 'designerHeader', 'selectionLabel', 'zoomOutBtn', 'zoomInBtn', 'fitBtn', 'fullscreenBtn',
-      'canvasViewport', 'canvasStage', 'resultCanvas', 'selectionOverlay', 'selectionCount',
-      'clonePreview', 'clonePreviewCanvas', 'clonePreviewActions', 'confirmCloneBtn', 'cancelCloneBtn',
-      'reportSection', 'reportGrid', 'assetPanel', 'assetPanelToggle', 'closeAssetPanelBtn',
-      'assetCategories', 'assetCountLabel', 'assetSearch', 'clearWorldBtn', 'assetGrid',
-      'assetPrevBtn', 'assetNextBtn', 'assetPageLabel'
-    ].map(id => [id, $(id)]));
-    const ctx = el.resultCanvas.getContext('2d');
-    const manifest = window.PIXEL_WORLDS_ASSETS || {};
-    const images = new Map();
-    const state = {
-      cols: 80, rows: 57, map: [], zoom: 1, autoFill: false,
-      assets: [], uploads: [], byId: new Map(), bySrc: new Map(),
-      brush: 'pan', worldAsset: null, customWorld: null,
-      category: 'blocks', page: 0, search: '',
-      undo: [], stroke: null, lastCell: '',
-      pointer: null, pointers: new Map(), pinch: null,
-      selection: null, draft: null, preview: null, renderFrame: 0, fallbackFullscreen: false,
-      lang: (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en', status: { key: 'selectAssetHint', vars: {} },
-      autoRecreateBusy: false
-    };
+    (() => {
+      'use strict';
+      const C = 80, R = 57, SOURCE_R = 60, T = 16;
+      const $ = id => document.getElementById(id);
+      const canvas = $('worldCanvas'), ctx = canvas.getContext('2d', {alpha:false});
+      const viewport = $('viewport'), mapwrap = $('mapwrap');
+      const palette = ['#3877ad','#17456e','#71b458','#2d7e52','#e5cf8d','#c6a666','#87929f','#e6edf3','#715a47','#e46b3b'];
+      let cells = Array(C * R).fill(null), hasWorld = false, source = null, imageName = '';
+      let currentTool = 'brush', color = '#71b458', zoom = 1, drawing = false;
+      let previousCell = null, pan = null, imageUrl = null, uploadNumber = 0;
+      const undoHistory = [], redoHistory = [];
 
-    const translations = {
-      tr: {
-        madeBy: 'Hazırlayan', tools: 'Araçlar', move: 'Taşı', moveTitle: 'Dünyayı hareket ettir', eraser: 'Silgi', picker: 'Damlalık', pickerTitle: 'Blok seçici',
-        clone: 'Klonla', cloneTitle: 'Dikdörtgen alan seç ve klonla', undo: 'Geri al', undoTitle: 'Geri al / Ctrl+Z',
-        stackBlocks: 'Blokları üst üste koy', cloneHelp: 'Klonla: sürükleyip seç, kopyayı konumlandır, ✓ ile onayla.',
-        usedAssets: 'Kullanılan görseller', designer: 'World Designer', settings: 'Dünya Ayarları ve Proje',
-        widthBlocks: 'Genişlik (Blok)', heightBlocks: 'Yükseklik (Blok)', outputWidth: 'Çıktı Genişliği (px)',
-        newWorld: 'Yeni Dünya', loadProject: 'Proje Yükle', saveProject: 'Projeyi Kaydet', savePNG: 'PNG Kaydet',
-        uploadImages: 'Özel Görsel Yükle', category: 'Kategori', customBG: 'Özel Dünya Arka Planı (İsteğe bağlı)',
-        fit: 'Sığdır', fullscreen: 'Tam Ekran', exitFullscreen: 'Tam Ekrandan Çık', zoomIn: 'Yakınlaştır', zoomOut: 'Uzaklaştır',
-        canvasTitle: 'World Designer çalışma alanı', mobileHelp: 'Dokunarak çiz. Taşı ile sürükle. İki parmakla yakınlaştır. Klonla için alan seçip ✓ ile onayla.',
-        assets: 'Pixel Worlds Görselleri', assetsShort: 'Görseller', close: 'Kapat', search: 'Görsel ara...', clearBG: 'Arka Planı Sil',
-        catAll: 'Tümü', catBlocks: 'Bloklar', catBackgrounds: 'Arka Planlar', catProps: 'Eşyalar', catWorlds: 'Dünyalar',
-        noAssets: 'Görsel bulunamadı.', noUsedAssets: 'Henüz görsel yerleştirilmedi.', removeAsset: 'Görseli kaldır',
-        matchingAssets: '{count} eşleşen görsel', sizeInfo: '{cols} × {rows} blok → {width} × {height} px. Blok ölçüleri Yeni Dünya ile uygulanır.',
-        selectAssetHint: 'Katalogdan bir görsel seçin.', toolPan: 'Taşı: sürükleyerek hareket ettir.',
-        toolEraser: 'Silgi: sürükleyerek sil.', toolPicker: 'Damlalık: bir görsele dokunarak seç.',
-        toolClone: 'Klonla: kopyalanacak alanı sürükleyerek seç.', worldSelected: 'Dünya arka planı: {name}',
-        assetSelected: '{category}: {name}', cloneSelected: '{w} × {h} hücre seçildi. Kopyayı yerleştirmek için bir konuma dokun.',
-        clonePreviewHint: 'Klon önizlemesi: basılı tutup sürükle; ✓ onaylar, × iptal eder.',
-        clonePasted: '{w} × {h} alanı {x}, {y} konumuna klonlandı. Tekrar klonlamak için konum seç.',
-        cloneCanceled: 'Klon yerleştirme iptal edildi. Yeni bir konum seçebilirsiniz.',
-        projectLoaded: 'Proje yüklendi. {cols} × {rows} dünyasını düzenlemeye devam edebilirsiniz.',
-        newWorldConfirm: 'Yeni dünya oluşturulsun mu? Kaydedilmemiş değişiklikler silinecek.',
-        projectError: 'Proje açılamadı: {error}', imageError: 'Görsel kaydedilemedi.', confirmClone: 'Klonu onayla', cancelClone: 'Klonu iptal et',
-        autoRecreateTitle: 'Ekran Görüntüsünden Otomatik Oluştur (Beta)', autoRecreateHelp: 'Temiz bir dünya ekran görüntüsü yükleyin. Uygulama mevcut blok ölçüsüne göre en yakın görselleri yerleştirmeye çalışır.',
-        importScreenshot: 'Referans Ekran Görüntüsü', useBlocks: 'Blokları Kullan', useBackgrounds: 'Arka Planları Kullan', useProps: 'Eşyaları Kullan',
-        autoRecreateBtn: 'Dünyayı Otomatik Oluştur', importScreenshotMissing: 'Önce bir referans ekran görüntüsü seçin.', importCategoryMissing: 'En az bir görsel kategorisi seçin.',
-        autoRecreateLoadingAssets: 'Görseller hazırlanıyor...', autoRecreateAnalyzing: 'Ekran görüntüsü analiz ediliyor...', autoRecreateProgress: 'Otomatik yerleştirme: {current}/{total}',
-        autoRecreateDone: 'Otomatik oluşturma tamamlandı. {count} hücre dolduruldu.', autoRecreateNoAssets: 'Seçilen kategorilerde kullanılabilir görsel bulunamadı.', autoRecreateError: 'Otomatik oluşturma başarısız: {error}'
-      },
-      en: {
-        madeBy: 'Made by', tools: 'Tools', move: 'Move', moveTitle: 'Move / Pan', eraser: 'Eraser', picker: 'Picker', pickerTitle: 'Color Picker',
-        clone: 'Clone', cloneTitle: 'Select and clone area', undo: 'Undo', undoTitle: 'Undo / Ctrl+Z',
-        stackBlocks: 'Stack Blocks', cloneHelp: 'Clone: drag to select, position the copy, then confirm with ✓.',
-        usedAssets: 'Used Assets', designer: 'World Designer', settings: 'World Settings & Project',
-        widthBlocks: 'Width (Blocks)', heightBlocks: 'Height (Blocks)', outputWidth: 'Output Width (px)',
-        newWorld: 'New World', loadProject: 'Load Project', saveProject: 'Save Project', savePNG: 'Save PNG',
-        uploadImages: 'Upload Custom Images', category: 'Category', customBG: 'Custom World Background (Optional)',
-        fit: 'Fit', fullscreen: 'Fullscreen', exitFullscreen: 'Exit Fullscreen', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
-        canvasTitle: 'World Designer canvas', mobileHelp: 'Tap to draw. Drag with Move to pan. Pinch to zoom. Clone: select an area, then confirm ✓.',
-        assets: 'Pixel Worlds Assets', assetsShort: 'Assets', close: 'Close', search: 'Search assets...', clearBG: 'Clear BG',
-        catAll: 'All', catBlocks: 'Blocks', catBackgrounds: 'Backgrounds', catProps: 'Props', catWorlds: 'Worlds',
-        noAssets: 'No assets found.', noUsedAssets: 'No assets placed yet.', removeAsset: 'Remove asset',
-        matchingAssets: '{count} matching assets', sizeInfo: '{cols} × {rows} blocks → {width} × {height} px. New World applies block dimensions.',
-        selectAssetHint: 'Select an asset from the catalog.', toolPan: 'Move: drag to pan.',
-        toolEraser: 'Eraser: drag to erase.', toolPicker: 'Picker: tap an asset to select it.',
-        toolClone: 'Clone: drag over an area to select it.', worldSelected: 'World background: {name}',
-        assetSelected: '{category}: {name}', cloneSelected: 'Selected {w} × {h} cells. Tap a destination to preview the copy.',
-        clonePreviewHint: 'Clone preview: press and drag to move; ✓ confirms, × cancels.',
-        clonePasted: 'Cloned {w} × {h} cells at {x}, {y}. Tap to preview another copy.',
-        cloneCanceled: 'Clone placement canceled. Choose another destination.',
-        projectLoaded: 'Project loaded. Continue editing {cols} × {rows} blocks.',
-        newWorldConfirm: 'Create a new world? Unsaved changes will be lost.',
-        projectError: 'Unable to open project: {error}', imageError: 'Could not save the image.', confirmClone: 'Confirm clone', cancelClone: 'Cancel clone',
-        autoRecreateTitle: 'Auto Recreate from Screenshot (Beta)', autoRecreateHelp: 'Upload a clean world screenshot. The app will try to place the closest assets into the current grid size.',
-        importScreenshot: 'Reference Screenshot', useBlocks: 'Use Blocks', useBackgrounds: 'Use Backgrounds', useProps: 'Use Props',
-        autoRecreateBtn: 'Auto Recreate World', importScreenshotMissing: 'Please choose a reference screenshot first.', importCategoryMissing: 'Select at least one asset category.',
-        autoRecreateLoadingAssets: 'Preparing assets...', autoRecreateAnalyzing: 'Analyzing screenshot...', autoRecreateProgress: 'Auto placing: {current}/{total}',
-        autoRecreateDone: 'Auto recreate completed. Filled {count} cells.', autoRecreateNoAssets: 'No usable assets were found in the selected categories.', autoRecreateError: 'Auto recreate failed: {error}'
+      function status(message, error = false) {
+        $('status').textContent = message;
+        $('status').dataset.error = String(error);
       }
-    };
-    const t = (key, vars = {}) => (translations[state.lang]?.[key] || translations.en[key] || key)
-      .replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
-    function setStatus(key, vars = {}) {
-      state.status = { key, vars };
-      el.selectionLabel.textContent = t(key, vars);
-    }
-    function applyLanguage() {
-      document.documentElement.lang = state.lang;
-      el.languageSelect.value = state.lang;
-      document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
-      document.querySelectorAll('[data-i18n-title]').forEach(node => { node.title = t(node.dataset.i18nTitle); });
-      document.querySelectorAll('[data-i18n-aria]').forEach(node => { node.setAttribute('aria-label', t(node.dataset.i18nAria)); });
-      document.querySelectorAll('[data-i18n-placeholder]').forEach(node => { node.placeholder = t(node.dataset.i18nPlaceholder); });
-      setStatus(state.status.key, state.status.vars);
-      updateSizeLabel();
-      syncFullscreen();
-      renderDataPanels();
-      renderUploads();
-    }
-    function prettyName(name) {
-      return String(name).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, char => char.toUpperCase());
-    }
-    function assetPath(category, filename) {
-      return `${CATEGORY[category].folder}/${encodeURIComponent(filename)}`;
-    }
-    function registerAsset(asset, uploaded = false) {
-      state.byId.set(asset.id, asset);
-      state.bySrc.set(asset.src, asset);
-      if (uploaded) state.uploads.push(asset);
-      return asset;
-    }
-    function buildCatalog() {
-      for (const category of Object.keys(CATEGORY)) {
-        for (const file of (manifest[category] || [])) {
-          const asset = registerAsset({
-            id: `builtin:${category}:${file}`, name: prettyName(file),
-            src: assetPath(category, file), category, builtIn: true
-          });
-          state.assets.push(asset);
+      function historySnapshot() { return {cells:cells.slice(), hasWorld}; }
+      function updateUndo() {
+        $('undoBtn').disabled = !undoHistory.length;
+        $('redoBtn').disabled = !redoHistory.length;
+      }
+      function remember() {
+        undoHistory.push(historySnapshot());
+        if (undoHistory.length > 35) undoHistory.shift();
+        redoHistory.length = 0;
+        updateUndo();
+      }
+      function restore(kind) {
+        const from = kind === 'undo' ? undoHistory : redoHistory;
+        const to = kind === 'undo' ? redoHistory : undoHistory;
+        if (!from.length) return;
+        to.push(historySnapshot());
+        const saved = from.pop();
+        cells = saved.cells;
+        hasWorld = saved.hasWorld;
+        draw(); updateUndo();
+        status(kind === 'undo' ? 'Son işlem geri alındı.' : 'İşlem yeniden uygulandı.');
+      }
+      function draw() {
+        ctx.fillStyle = '#1c293b';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        let count = 0;
+        for (let i = 0; i < cells.length; i++) {
+          if (!cells[i]) continue;
+          count++;
+          ctx.fillStyle = cells[i];
+          ctx.fillRect((i % C) * T, Math.floor(i / C) * T, T, T);
         }
-      }
-    }
-    function categoryFromSource(src) {
-      const path = String(src || '').toLowerCase();
-      if (path.includes('backgrounds/')) return 'backgrounds';
-      if (path.includes('props/')) return 'props';
-      if (path.includes('orbs/')) return 'worlds';
-      return 'blocks';
-    }
-    function selectedCategory(item) {
-      return CATEGORY[item?.category] ? item.category : 'blocks';
-    }
-    function getImage(src) {
-      if (!src) return null;
-      if (!images.has(src)) {
-        const img = new Image();
-        img.onload = () => { requestRender(); if (state.selection) updateClonePreviewArt(); };
-        img.src = src;
-        images.set(src, img);
-      }
-      const img = images.get(src);
-      return img.complete && img.naturalWidth > 0 ? img : null;
-    }
-    function readDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-    const blankMap = (cols, rows) => Array.from({ length: rows }, () => Array.from({ length: cols }, () => []));
-    const cloneStack = stack => stack.map(item => ({ id: item.id, name: item.name, src: item.src, category: item.category }));
-    const cellStack = (x, y) => state.map[y]?.[x] || [];
-    const layerOf = item => CATEGORY[item.category]?.layer ?? 1;
-    const sortedStack = stack => stack.map((item, index) => ({ item, index })).sort((a, b) => layerOf(a.item) - layerOf(b.item) || a.index - b.index).map(entry => entry.item);
-    const topVisible = (x, y) => sortedStack(cellStack(x, y)).at(-1);
-    const outputWidth = () => clamp(parseInt(el.outputWidth.value, 10) || 2560, 16, 4096);
-    const inputSize = () => ({
-      cols: clamp(parseInt(el.gridWidth.value, 10) || 80, 8, 128),
-      rows: clamp(parseInt(el.gridHeight.value, 10) || 57, 8, 128)
-    });
-    function outputHeight(cols, rows) {
-      return Math.max(1, Math.round(outputWidth() * (cols === 80 && rows === 57 ? 60 : rows) / cols));
-    }
-    function updateSizeLabel() {
-      const { cols, rows } = inputSize();
-      el.sizeLabel.textContent = t('sizeInfo', { cols, rows, width: outputWidth(), height: outputHeight(cols, rows) });
-    }
-    function mobileCoverZoom() {
-      if (!isCompact()) return 1;
-      const viewport = el.canvasViewport;
-      const width = el.resultCanvas.width, height = el.resultCanvas.height;
-      const fit = Math.min(viewport.clientWidth / width, viewport.clientHeight / height);
-      const fill = Math.max(viewport.clientWidth / width, viewport.clientHeight / height);
-      return fit > 0 ? fill / fit : 1;
-    }
-    function fullscreenPanZoom() {
-      const viewport = el.canvasViewport;
-      const w = viewport.clientWidth / el.resultCanvas.width;
-      const h = viewport.clientHeight / el.resultCanvas.height;
-      return Math.max(w, h) / Math.min(w, h) * 1.3;
-    }
-    function setupCanvas() {
-      el.resultCanvas.width = outputWidth();
-      el.resultCanvas.height = outputHeight(state.cols, state.rows);
-      ctx.imageSmoothingEnabled = false;
-      requestAnimationFrame(() => fitCanvas(true));
-    }
-    function cellRect(x, y) {
-      const width = el.resultCanvas.width;
-      const height = el.resultCanvas.height;
-      const x0 = Math.round(x * width / state.cols);
-      const y0 = Math.round(y * height / state.rows);
-      return { x: x0, y: y0,
-        w: Math.round((x + 1) * width / state.cols) - x0,
-        h: Math.round((y + 1) * height / state.rows) - y0 };
-    }
-    function gridPosition(event) {
-      const rect = el.resultCanvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      const x = Math.floor((event.clientX - rect.left) * state.cols / rect.width);
-      const y = Math.floor((event.clientY - rect.top) * state.rows / rect.height);
-      return x >= 0 && y >= 0 && x < state.cols && y < state.rows ? { x, y } : null;
-    }
-    function fitCanvas(center = false) {
-      const canvas = el.resultCanvas;
-      const viewport = el.canvasViewport;
-      const availableW = Math.max(1, viewport.clientWidth);
-      const availableH = Math.max(1, viewport.clientHeight);
-      if (!availableW || !availableH) return;
-      const scale = clamp(Math.min(availableW / canvas.width, availableH / canvas.height) * state.zoom, .04, 20);
-      const width = Math.max(1, Math.round(canvas.width * scale));
-      const height = Math.max(1, Math.round(canvas.height * scale));
-      const stageW = Math.max(availableW, width);
-      const stageH = Math.max(availableH, height);
-      el.canvasStage.style.width = `${stageW}px`;
-      el.canvasStage.style.height = `${stageH}px`;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      canvas.style.left = `${Math.round((stageW - width) / 2)}px`;
-      canvas.style.top = `${Math.round((stageH - height) / 2)}px`;
-      updateSelectionOverlay();
-      if (center) requestAnimationFrame(() => {
-        viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
-        viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
-      });
-    }
-    function requestRender() {
-      cancelAnimationFrame(state.renderFrame);
-      state.renderFrame = requestAnimationFrame(() => renderScene(false));
-    }
-    function activeWorld() { return state.customWorld || state.worldAsset; }
-    function renderScene(exporting = false) {
-      const canvas = el.resultCanvas;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = false;
-      const world = activeWorld();
-      const image = world && getImage(world.src);
-      if (image) {
-        const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
-        const sw = canvas.width / scale;
-        const sh = canvas.height / scale;
-        ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
-      } else {
-        for (let y = 0; y < state.rows; y++) {
-          for (let x = 0; x < state.cols; x++) {
-            const r = cellRect(x, y);
-            ctx.fillStyle = (x + y) % 2 ? '#16213e' : '#1a1a2e';
-            ctx.fillRect(r.x, r.y, r.w, r.h);
-          }
+        if ($('gridToggle').checked) {
+          ctx.beginPath();
+          for (let x = 0; x <= C; x++) { ctx.moveTo(x*T+.5,0); ctx.lineTo(x*T+.5,R*T); }
+          for (let y = 0; y <= R; y++) { ctx.moveTo(0,y*T+.5); ctx.lineTo(C*T,y*T+.5); }
+          ctx.strokeStyle = 'rgba(220,234,255,.15)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
         }
+        $('guide').classList.toggle('hidden',hasWorld);
+        $('mapMeta').textContent = `${C} × ${R} hücre • ${count} dolu`;
       }
-      for (let y = 0; y < state.rows; y++) {
-        for (let x = 0; x < state.cols; x++) {
-          const stack = cellStack(x, y);
-          if (!stack.length) continue;
-          const r = cellRect(x, y);
-          for (const asset of sortedStack(stack)) {
-            const img = getImage(asset.src);
-            if (img) ctx.drawImage(img, r.x, r.y, r.w, r.h);
-          }
-        }
+      function setZoom(value) {
+        zoom = Math.max(.2,Math.min(3, value));
+        mapwrap.style.width = Math.round(canvas.width*zoom)+'px';
+        mapwrap.style.height = Math.round(canvas.height*zoom)+'px';
+        $('zoomLabel').textContent = Math.round(zoom*100)+'%';
       }
-      const rect = canvas.getBoundingClientRect();
-      const lineX = exporting || !rect.width ? 1 : Math.max(1, Math.round(canvas.width / rect.width));
-      const lineY = exporting || !rect.height ? 1 : Math.max(1, Math.round(canvas.height / rect.height));
-      ctx.fillStyle = 'rgba(255,255,255,.24)';
-      for (let x = 1; x < state.cols; x++) {
-        const line = Math.round(x * canvas.width / state.cols);
-        ctx.fillRect(line - Math.floor(lineX / 2), 0, lineX, canvas.height);
+      function fit() {
+        const w = viewport.clientWidth - 56, h = viewport.clientHeight - 56;
+        setZoom(Math.min(w / canvas.width, h / canvas.height, 1.75));
       }
-      for (let y = 1; y < state.rows; y++) {
-        const line = Math.round(y * canvas.height / state.rows);
-        ctx.fillRect(0, line - Math.floor(lineY / 2), canvas.width, lineY);
-      }
-    }
-    function allAssets() { return [...state.assets, ...state.uploads]; }
-    function updateToolHighlight() {
-      const names = { pan: 'panBtn', eraser: 'eraserBtn', picker: 'pickerBtn', clone: 'cloneBtn' };
-      for (const id of ['panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn']) {
-        el[id].classList.toggle('selected-item', id === names[state.brush]);
-      }
-    }
-    function selectTool(tool) {
-      if (tool === 'clone') {
-        if (state.brush === 'clone') resetSelection();
-        state.brush = 'clone';
-        setStatus('toolClone');
-      } else {
-        state.brush = tool;
-        resetSelection();
-        setStatus(tool === 'pan' ? 'toolPan' : tool === 'eraser' ? 'toolEraser' : 'toolPicker');
-      }
-      updateToolHighlight();
-      renderAssetPanel();
-      renderUploads();
-      renderUsedPalette();
-    }
-    function selectAsset(asset) {
-      if (!asset) return;
-      if (asset.category === 'worlds') {
-        if (activeWorld()?.src === asset.src) return;
-        pushWorldUndo();
-        state.worldAsset = asset;
-        state.customWorld = null;
-        setStatus('worldSelected', { name: asset.name });
-        requestRender();
-      } else {
-        state.brush = asset;
-        resetSelection();
-        setStatus('assetSelected', { category: t(`cat${asset.category[0].toUpperCase()}${asset.category.slice(1)}`), name: asset.name });
-        updateToolHighlight();
-      }
-      renderAssetPanel();
-      renderUploads();
-      renderUsedPalette();
-    }
-    function formatCount(n) { return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n); }
-    function renderAssetPanel() {
-      const assets = allAssets();
-      el.assetCategories.innerHTML = ['all', ...Object.keys(CATEGORY)].map(key => {
-        const label = t(key === 'all' ? 'catAll' : `cat${key[0].toUpperCase()}${key.slice(1)}`);
-        const n = key === 'all' ? assets.length : assets.filter(a => a.category === key).length;
-        const active = state.category === key;
-        return `<button data-category="${key}" type="button" class="rounded-lg border px-2 py-2 text-[11px] font-bold ${active ? 'border-cyan-400 bg-cyan-600 text-white' : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'}">${label} (${formatCount(n)})</button>`;
-      }).join('');
-      const filter = state.search.trim().toLowerCase();
-      const matches = assets.filter(asset => (state.category === 'all' || asset.category === state.category) && (!filter || asset.name.toLowerCase().includes(filter)));
-      const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-      state.page = clamp(state.page, 0, totalPages - 1);
-      el.assetCountLabel.textContent = t('matchingAssets', { count: matches.length });
-      const visible = matches.slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE);
-      el.assetGrid.innerHTML = visible.length ? visible.map(asset => {
-        const active = asset.category === 'worlds' ? activeWorld()?.id === asset.id : state.brush?.id === asset.id;
-        return `<button type="button" data-asset-id="${escapeHtml(asset.id)}" title="${escapeHtml(asset.name)}" class="aspect-square overflow-hidden rounded-lg border-2 border-transparent bg-slate-950 p-0 ${active ? 'selected-item' : ''}"><img src="${escapeHtml(asset.src)}" alt="${escapeHtml(asset.name)}" loading="lazy" decoding="async" class="pixelated h-full w-full object-contain"></button>`;
-      }).join('') : `<p class="col-span-5 m-auto py-12 text-xs text-slate-500">${t('noAssets')}</p>`;
-      el.assetPrevBtn.disabled = state.page === 0;
-      el.assetNextBtn.disabled = state.page === totalPages - 1;
-      el.assetPageLabel.textContent = `${state.page + 1} / ${totalPages}`;
-      el.clearWorldBtn.classList.toggle('hidden', !activeWorld());
-    }
-    function renderUploads() {
-      el.blockPreview.innerHTML = state.uploads.map(asset => `<div class="relative h-12 w-12 shrink-0">
-        <button data-upload-id="${escapeHtml(asset.id)}" type="button" title="${escapeHtml(asset.name)}" class="h-11 w-11 overflow-hidden rounded-lg border-2 border-transparent bg-slate-900 ${state.brush?.id === asset.id ? 'selected-item' : ''}"><img src="${escapeHtml(asset.src)}" alt="${escapeHtml(asset.name)}" class="pixelated h-full w-full object-contain"></button>
-        <button data-remove-upload="${escapeHtml(asset.id)}" type="button" title="${escapeHtml(t('removeAsset'))}" class="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-red-500 text-xs font-bold">×</button>
-      </div>`).join('');
-    }
-    function recount() {
-      const counts = new Map();
-      for (const row of state.map) for (const stack of row) for (const item of stack) {
-        const key = `${item.category}|${item.src}`;
-        const entry = counts.get(key) || { ...item, count: 0 };
-        entry.count++;
-        counts.set(key, entry);
-      }
-      return [...counts.values()].sort((a, b) => b.count - a.count);
-    }
-    function renderUsedPalette() {
-      const counts = recount().slice(0, 24);
-      el.usedPalette.innerHTML = counts.length ? counts.map(a => `<button data-used-src="${escapeHtml(a.src)}" title="${escapeHtml(a.name)} (${a.count})" class="h-10 w-10 overflow-hidden rounded-lg border-2 border-transparent bg-slate-950 ${state.brush?.src === a.src ? 'selected-item' : ''}"><img src="${escapeHtml(a.src)}" alt="${escapeHtml(a.name)}" class="pixelated h-full w-full object-contain"></button>`).join('') : `<span class="text-xs text-slate-500">${t('noUsedAssets')}</span>`;
-    }
-    function renderReport() {
-      const counts = recount();
-      el.reportSection.classList.toggle('hidden', !counts.length);
-      el.reportGrid.innerHTML = counts.map(a => `<div class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 p-2 text-center"><img src="${escapeHtml(a.src)}" alt="${escapeHtml(a.name)}" class="pixelated mx-auto h-10 w-10 rounded object-contain"><p title="${escapeHtml(a.name)}" class="mt-1 truncate text-xs text-slate-400">${escapeHtml(a.name)}</p><strong class="text-sm">${a.count}x</strong></div>`).join('');
-    }
-    function renderDataPanels() {
-      renderUsedPalette();
-      renderReport();
-      renderAssetPanel();
-    }
-    function updateUndoButton() {
-      for (const button of [el.undoBtn, el.mobileUndoBtn]) {
-        button.classList.toggle('disabled-tool', !state.undo.length);
-        button.disabled = !state.undo.length;
-      }
-    }
-    function beginStroke() { state.stroke = new Map(); state.lastCell = ''; }
-    function rememberCell(x, y) {
-      if (!state.stroke) beginStroke();
-      const key = `${x}:${y}`;
-      if (state.stroke.has(key)) return false;
-      state.stroke.set(key, { x, y, stack: cloneStack(cellStack(x, y)) });
-      return true;
-    }
-    function commitStroke() {
-      if (state.stroke?.size) {
-        state.undo.push({ type: 'cells', changes: [...state.stroke.values()] });
-        if (state.undo.length > MAX_UNDO) state.undo.shift();
-        requestRender();
-        renderDataPanels();
-      }
-      state.stroke = null;
-      state.lastCell = '';
-      updateUndoButton();
-    }
-    function pushWorldUndo() {
-      state.undo.push({ type: 'world', worldAsset: state.worldAsset, customWorld: state.customWorld });
-      if (state.undo.length > MAX_UNDO) state.undo.shift();
-      updateUndoButton();
-    }
-    function undo() {
-      const action = state.undo.pop();
-      if (!action) return;
-      if (action.type === 'world') {
-        state.worldAsset = action.worldAsset;
-        state.customWorld = action.customWorld;
-      } else {
-        for (const change of action.changes) state.map[change.y][change.x] = cloneStack(change.stack);
-      }
-      requestRender();
-      renderDataPanels();
-      updateUndoButton();
-    }
-    function categoryMatches(stack, category) {
-      return stack.map((item, index) => ({ item, index })).filter(entry => entry.item.category === category);
-    }
-    function modifyCell(position) {
-      const key = `${position.x}:${position.y}`;
-      if (state.lastCell === key) return;
-      state.lastCell = key;
-      const stack = cellStack(position.x, position.y);
-      if (state.brush === 'eraser') {
-        if (!stack.length || !rememberCell(position.x, position.y)) return;
-        stack.splice(stack.lastIndexOf(topVisible(position.x, position.y)), 1);
-        requestRender();
-        return;
-      }
-      const asset = state.brush;
-      if (!asset || typeof asset !== 'object' || asset.category === 'worlds') return;
-      if (!el.stackToggle.checked && categoryMatches(stack, asset.category).length) return;
-      if (!rememberCell(position.x, position.y)) return;
-      stack.push({ id: asset.id, name: asset.name, src: asset.src, category: asset.category });
-      requestRender();
-    }
-    function deleteCategoryAt(position, category) {
-      const stack = cellStack(position.x, position.y);
-      const items = categoryMatches(stack, category);
-      if (!items.length) return;
-      beginStroke();
-      rememberCell(position.x, position.y);
-      stack.splice(items.at(-1).index, 1);
-      commitStroke();
-    }
-    function pickCell(position) {
-      const item = topVisible(position.x, position.y);
-      if (!item) return;
-      const asset = state.byId.get(item.id) || state.bySrc.get(item.src);
-      if (asset) selectAsset(asset);
-    }
-    function resetSelection() {
-      state.selection = null;
-      state.draft = null;
-      state.preview = null;
-      updateSelectionOverlay();
-    }
-    function regionBetween(a, b) {
-      const x = Math.min(a.x, b.x);
-      const y = Math.min(a.y, b.y);
-      return { x, y, w: Math.abs(a.x - b.x) + 1, h: Math.abs(a.y - b.y) + 1 };
-    }
-    function updateSelectionOverlay() {
-      const bounds = state.draft || state.selection?.bounds;
-      const canvas = el.resultCanvas;
-      const canvasW = parseFloat(canvas.style.width) || canvas.width;
-      const canvasH = parseFloat(canvas.style.height) || canvas.height;
-      const left = parseFloat(canvas.style.left) || 0;
-      const top = parseFloat(canvas.style.top) || 0;
-      function place(node, region) {
-        node.style.left = `${left + region.x * canvasW / state.cols}px`;
-        node.style.top = `${top + region.y * canvasH / state.rows}px`;
-        node.style.width = `${region.w * canvasW / state.cols}px`;
-        node.style.height = `${region.h * canvasH / state.rows}px`;
-      }
-      const showSelection = state.brush === 'clone' && bounds;
-      el.selectionOverlay.classList.toggle('hidden', !showSelection);
-      if (showSelection) {
-        place(el.selectionOverlay, bounds);
-        el.selectionCount.textContent = `${bounds.w} × ${bounds.h}`;
-      }
-      const showPreview = state.brush === 'clone' && state.selection && state.preview;
-      el.clonePreview.classList.toggle('hidden', !showPreview);
-      if (showPreview) {
-        place(el.clonePreview, { ...state.preview, w: state.selection.bounds.w, h: state.selection.bounds.h });
-        const previewRight = left + (state.preview.x + state.selection.bounds.w) * canvasW / state.cols;
-        const previewTop = top + state.preview.y * canvasH / state.rows;
-        const viewportRight = el.canvasViewport.scrollLeft + el.canvasViewport.clientWidth;
-        const viewportTop = el.canvasViewport.scrollTop;
-        const roomOnRight = previewRight + 90 <= viewportRight;
-        el.clonePreviewActions.style.left = roomOnRight ? 'calc(100% + 6px)' : 'auto';
-        el.clonePreviewActions.style.right = roomOnRight ? 'auto' : 'calc(100% + 6px)';
-        el.clonePreviewActions.style.top = previewTop - viewportTop < 42 ? '4px' : '-39px';
-      }
-    }
-    function updateClonePreviewArt() {
-      const selection = state.selection;
-      if (!selection) return;
-      const canvas = el.clonePreviewCanvas;
-      const size = Math.max(8, Math.min(32, Math.floor(1536 / Math.max(selection.bounds.w, selection.bounds.h))));
-      canvas.width = selection.bounds.w * size;
-      canvas.height = selection.bounds.h * size;
-      const painter = canvas.getContext('2d');
-      painter.imageSmoothingEnabled = false;
-      for (let dy = 0; dy < selection.bounds.h; dy++) for (let dx = 0; dx < selection.bounds.w; dx++) {
-        for (const item of sortedStack(selection.cells[dy][dx])) {
-          const img = getImage(item.src);
-          if (img) painter.drawImage(img, dx * size, dy * size, size, size);
-        }
-      }
-    }
-    function captureRegion(bounds) {
-      const cells = Array.from({ length: bounds.h }, (_, dy) => Array.from({ length: bounds.w }, (_, dx) => cloneStack(cellStack(bounds.x + dx, bounds.y + dy))));
-      state.selection = { bounds, cells };
-      state.draft = null;
-      state.preview = null;
-      updateClonePreviewArt();
-      setStatus('cloneSelected', { w: bounds.w, h: bounds.h });
-      updateSelectionOverlay();
-    }
-    function moveClonePreview(position) {
-      if (!state.selection || !position) return;
-      state.preview = {
-        x: clamp(position.x, 0, state.cols - state.selection.bounds.w),
-        y: clamp(position.y, 0, state.rows - state.selection.bounds.h)
-      };
-      setStatus('clonePreviewHint');
-      updateSelectionOverlay();
-    }
-    function sameStack(a, b) {
-      return a.length === b.length && a.every((item, i) => item.id === b[i].id && item.category === b[i].category && item.src === b[i].src);
-    }
-    function pasteRegion(position) {
-      const selection = state.selection;
-      if (!selection || !position) return;
-      beginStroke();
-      for (let dy = 0; dy < selection.bounds.h; dy++) {
-        for (let dx = 0; dx < selection.bounds.w; dx++) {
-          const x = position.x + dx;
-          const y = position.y + dy;
-          if (x >= state.cols || y >= state.rows) continue;
-          const source = selection.cells[dy][dx];
-          if (sameStack(source, cellStack(x, y))) continue;
-          rememberCell(x, y);
-          state.map[y][x] = cloneStack(source);
-        }
-      }
-      commitStroke();
-      state.preview = null;
-      updateSelectionOverlay();
-      setStatus('clonePasted', { w: selection.bounds.w, h: selection.bounds.h, x: position.x, y: position.y });
-    }
-    function confirmClone() {
-      if (state.brush === 'clone' && state.preview) pasteRegion({ ...state.preview });
-    }
-    function cancelClone() {
-      state.preview = null;
-      updateSelectionOverlay();
-      setStatus('cloneCanceled');
-    }
-
-    const AUTO_DESCRIPTOR_SIZE = 16;
-    const autoDescriptorCache = new Map();
-    const autoSampleCanvas = document.createElement('canvas');
-    autoSampleCanvas.width = AUTO_DESCRIPTOR_SIZE;
-    autoSampleCanvas.height = AUTO_DESCRIPTOR_SIZE;
-    const autoSampleCtx = autoSampleCanvas.getContext('2d', { willReadFrequently: true });
-
-    function setAutoRecreateBusy(busy) {
-      state.autoRecreateBusy = busy;
-      el.autoRecreateBtn.disabled = busy;
-      el.autoRecreateBtn.classList.toggle('opacity-60', busy);
-      el.autoRecreateBtn.classList.toggle('cursor-wait', busy);
-    }
-    function assetImportBias(category) {
-      if (category === 'blocks') return 1;
-      if (category === 'backgrounds') return 1.03;
-      if (category === 'props') return 1.08;
-      return 1;
-    }
-    function selectedAutoImportCategories() {
-      const categories = [];
-      if (el.importBlocksToggle.checked) categories.push('blocks');
-      if (el.importBackgroundsToggle.checked) categories.push('backgrounds');
-      if (el.importPropsToggle.checked) categories.push('props');
-      return categories;
-    }
-    function loadImageFromUrl(src) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error(`Image could not be loaded: ${src}`));
-        img.src = src;
-      });
-    }
-    function ensureAssetImage(src) {
-      return new Promise((resolve, reject) => {
-        if (!src) return reject(new Error('Missing asset source'));
-        let img = images.get(src);
-        if (!img) {
-          img = new Image();
-          images.set(src, img);
-        }
-        if (img.complete && img.naturalWidth > 0) return resolve(img);
-        const prevLoad = img.onload;
-        const prevError = img.onerror;
-        img.onload = () => {
-          if (typeof prevLoad === 'function') prevLoad();
-          resolve(img);
-        };
-        img.onerror = () => {
-          if (typeof prevError === 'function') prevError();
-          reject(new Error(`Asset could not be loaded: ${src}`));
-        };
-        if (!img.src) img.src = src;
-      });
-    }
-    function descriptorFromImageRegion(img, sx = 0, sy = 0, sw = img.width, sh = img.height) {
-      autoSampleCtx.clearRect(0, 0, AUTO_DESCRIPTOR_SIZE, AUTO_DESCRIPTOR_SIZE);
-      autoSampleCtx.imageSmoothingEnabled = false;
-      autoSampleCtx.drawImage(img, sx, sy, sw, sh, 0, 0, AUTO_DESCRIPTOR_SIZE, AUTO_DESCRIPTOR_SIZE);
-      const raw = autoSampleCtx.getImageData(0, 0, AUTO_DESCRIPTOR_SIZE, AUTO_DESCRIPTOR_SIZE).data;
-      const data = new Uint8ClampedArray(raw);
-      let sumR = 0, sumG = 0, sumB = 0, weight = 0, alphaSum = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const alpha = data[i + 3] / 255;
-        sumR += data[i] * alpha;
-        sumG += data[i + 1] * alpha;
-        sumB += data[i + 2] * alpha;
-        weight += alpha;
-        alphaSum += alpha;
-      }
-      const pixelCount = data.length / 4;
-      return {
-        data,
-        mean: weight > 0 ? [sumR / weight, sumG / weight, sumB / weight] : [0, 0, 0],
-        coverage: pixelCount ? alphaSum / pixelCount : 0
-      };
-    }
-    async function getAssetDescriptor(asset) {
-      const key = `${asset.id}|${AUTO_DESCRIPTOR_SIZE}`;
-      if (autoDescriptorCache.has(key)) return autoDescriptorCache.get(key);
-      const img = await ensureAssetImage(asset.src);
-      const descriptor = descriptorFromImageRegion(img, 0, 0, img.width, img.height);
-      descriptor.asset = asset;
-      descriptor.bias = assetImportBias(asset.category);
-      autoDescriptorCache.set(key, descriptor);
-      return descriptor;
-    }
-    function quickDescriptorDistance(a, b) {
-      const dr = a.mean[0] - b.mean[0];
-      const dg = a.mean[1] - b.mean[1];
-      const db = a.mean[2] - b.mean[2];
-      return dr * dr + dg * dg + db * db + Math.abs(a.coverage - b.coverage) * 6000;
-    }
-    function detailedDescriptorDistance(target, candidate) {
-      let score = 0;
-      const td = target.data;
-      const cd = candidate.data;
-      for (let i = 0; i < td.length; i += 4) {
-        const alpha = cd[i + 3] / 255;
-        const weight = 0.35 + alpha * 0.65;
-        const dr = td[i] - cd[i];
-        const dg = td[i + 1] - cd[i + 1];
-        const db = td[i + 2] - cd[i + 2];
-        score += (dr * dr + dg * dg + db * db) * weight;
-      }
-      return score * candidate.bias + quickDescriptorDistance(target, candidate) * 0.22;
-    }
-    async function collectAutoRecreateDescriptors(categories) {
-      const usable = allAssets().filter(asset => categories.includes(asset.category));
-      const descriptors = [];
-      for (const asset of usable) {
-        try {
-          const descriptor = await getAssetDescriptor(asset);
-          if (asset.category !== 'props' && descriptor.coverage < 0.25) continue;
-          descriptors.push(descriptor);
-        } catch (_) {}
-      }
-      return descriptors;
-    }
-    function bestMatchForDescriptor(targetDescriptor, descriptors) {
-      if (!descriptors.length) return null;
-      const shortlist = descriptors
-        .map(descriptor => ({ descriptor, score: quickDescriptorDistance(targetDescriptor, descriptor) }))
-        .sort((a, b) => a.score - b.score)
-        .slice(0, Math.min(12, descriptors.length));
-      let best = shortlist[0]?.descriptor || null;
-      let bestScore = Number.POSITIVE_INFINITY;
-      for (const entry of shortlist) {
-        const score = detailedDescriptorDistance(targetDescriptor, entry.descriptor);
-        if (score < bestScore) {
-          bestScore = score;
-          best = entry.descriptor;
-        }
-      }
-      return best?.asset || null;
-    }
-    async function autoRecreateWorld() {
-      const file = el.referenceImportInput.files?.[0];
-      if (!file) {
-        alert(t('importScreenshotMissing'));
-        return;
-      }
-      const categories = selectedAutoImportCategories();
-      if (!categories.length) {
-        alert(t('importCategoryMissing'));
-        return;
-      }
-      try {
-        const { cols, rows } = inputSize();
-        state.cols = cols;
-        state.rows = rows;
-        setupCanvas();
-        updateSizeLabel();
-        setAutoRecreateBusy(true);
-        setStatus('autoRecreateLoadingAssets');
-        const descriptors = await collectAutoRecreateDescriptors(categories);
-        if (!descriptors.length) throw new Error(t('autoRecreateNoAssets'));
-        setStatus('autoRecreateAnalyzing');
-        const src = await readDataUrl(file);
-        const img = await loadImageFromUrl(src);
-        const sourceRows = state.cols === 80 && state.rows === 57 && img.width * 3 === img.height * 4 ? 60 : state.rows;
-        state.map = blankMap(state.cols, state.rows);
-        state.undo = [];
-        updateUndoButton();
-        let filled = 0;
-        const total = state.cols * state.rows;
-        for (let y = 0; y < state.rows; y++) {
-          for (let x = 0; x < state.cols; x++) {
-            const sx = x * img.width / state.cols;
-            const sy = y * img.height / sourceRows;
-            const sw = img.width / state.cols;
-            const sh = img.height / sourceRows;
-            const descriptor = descriptorFromImageRegion(img, sx, sy, sw, sh);
-            const match = bestMatchForDescriptor(descriptor, descriptors);
-            state.map[y][x] = match ? [{ id: match.id, name: match.name, src: match.src, category: match.category }] : [];
-            if (match) filled++;
-          }
-          if (y % 3 === 0 || y === state.rows - 1) {
-            setStatus('autoRecreateProgress', { current: Math.min(total, (y + 1) * state.cols), total });
-            requestRender();
-            await new Promise(resolve => requestAnimationFrame(resolve));
-          }
-        }
-        resetSelection();
-        requestRender();
-        renderDataPanels();
-        renderUploads();
-        setStatus('autoRecreateDone', { count: filled });
-      } catch (error) {
-        const message = error?.message || String(error);
-        alert(t('autoRecreateError', { error: message }));
-      } finally {
-        setAutoRecreateBusy(false);
-      }
-    }
-
-    function createWorld(confirmReset = true) {
-      const changed = state.map.some(row => row.some(stack => stack.length)) || Boolean(activeWorld());
-      if (confirmReset && changed && !confirm(t('newWorldConfirm'))) return;
-      const { cols, rows } = inputSize();
-      state.cols = cols;
-      state.rows = rows;
-      state.map = blankMap(cols, rows);
-      state.undo = [];
-      state.worldAsset = null;
-      state.customWorld = null;
-      state.zoom = 1;
-      el.worldBackgroundInput.value = '';
-      resetSelection();
-      setupCanvas();
-      state.autoFill = isCompact();
-      if (state.autoFill) state.zoom = mobileCoverZoom();
-      requestRender();
-      selectTool('pan');
-      renderDataPanels();
-      updateUndoButton();
-      updateSizeLabel();
-    }
-    function resetDynamicAssets() {
-      for (const asset of state.uploads) {
-        state.byId.delete(asset.id);
-        if (state.bySrc.get(asset.src) === asset) state.bySrc.delete(asset.src);
-      }
-      state.uploads = [];
-    }
-    function addImportedAsset(info) {
-      if (!info?.src || typeof info.src !== 'string') return null;
-      const known = state.byId.get(info.id) || state.bySrc.get(info.src);
-      if (known) return known;
-      const category = CATEGORY[info.category] && info.category !== 'worlds' ? info.category : categoryFromSource(info.src);
-      if (category === 'worlds') return null;
-      return registerAsset({ id: info.id || `import:${uid()}`, src: info.src, name: info.name || info.blockName || 'Imported Asset', category, builtIn: false }, true);
-    }
-    async function loadProject(file) {
-      try {
-        const project = JSON.parse(await file.text());
-        const cols = Number(project.width);
-        const rows = Number(project.height);
-        if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || cols > 128 || rows < 1 || rows > 128 || !Array.isArray(project.matrix) || project.matrix.length > 250000) throw new Error('Invalid dimensions or matrix');
-        resetDynamicAssets();
-        state.cols = cols;
-        state.rows = rows;
-        state.map = blankMap(cols, rows);
-        state.worldAsset = null;
-        state.customWorld = null;
-        state.undo = [];
-        state.zoom = 1;
-        state.pointers.clear();
-        state.pointer = null;
-        state.pinch = null;
-        el.gridWidth.value = cols;
-        el.gridHeight.value = rows;
-        el.outputWidth.value = clamp(Number(project.outputWidth || project.outputWidthPx || 2560), 16, 4096);
-        el.stackToggle.checked = Boolean(project.stackBlocks);
-        for (const asset of (Array.isArray(project.uploads) ? project.uploads : [])) addImportedAsset(asset);
-        for (const asset of (Array.isArray(project.assets) ? project.assets : [])) addImportedAsset(asset);
-        const world = project.world;
-        if (world?.src) {
-          const known = state.byId.get(world.id) || state.bySrc.get(world.src);
-          if (known?.category === 'worlds') state.worldAsset = known;
-          else state.customWorld = { id: world.id || `project-world:${uid()}`, name: world.name || 'World Background', src: world.src, category: 'worlds' };
-        }
-        const items = project.matrix.slice().sort((a, b) => (Number(a.layer) || 0) - (Number(b.layer) || 0));
-        for (const pixel of items) {
-          const x = Number(pixel.x), y = Number(pixel.y);
-          if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= cols || y >= rows) continue;
-          const category = CATEGORY[pixel.category] && pixel.category !== 'worlds' ? pixel.category : categoryFromSource(pixel.src);
-          const asset = state.byId.get(pixel.id) || (pixel.src && state.bySrc.get(pixel.src)) || addImportedAsset({ id: pixel.id, name: pixel.blockName || pixel.name, src: pixel.src, category });
-          if (asset) state.map[y][x].push({ id: asset.id, name: asset.name, src: asset.src, category: asset.category });
-        }
-        resetSelection();
-        setupCanvas();
-        state.autoFill = isCompact();
-        if (state.autoFill) state.zoom = mobileCoverZoom();
-        requestRender();
-        selectTool('pan');
-        renderUploads();
-        renderDataPanels();
-        updateUndoButton();
-        updateSizeLabel();
-        setStatus('projectLoaded', { cols, rows });
-        document.querySelector('#worldSettings').open = false;
-      } catch (error) {
-        alert(t('projectError', { error: error.message }));
-      } finally {
-        el.jsonInput.value = '';
-      }
-    }
-    function projectData() {
-      const matrix = [];
-      const used = new Map();
-      for (let y = 0; y < state.rows; y++) for (let x = 0; x < state.cols; x++) {
-        cellStack(x, y).forEach((item, layer) => {
-          used.set(item.id, { id: item.id, name: item.name, category: item.category, src: item.src });
-          matrix.push({ x, y, layer, id: item.id });
+      function setTool(tool) {
+        currentTool = tool;
+        document.querySelectorAll('[data-tool]').forEach(button => {
+          const active = button.dataset.tool === tool;
+          button.classList.toggle('active',active);
+          button.setAttribute('aria-pressed',String(active));
         });
+        canvas.classList.toggle('hand',tool === 'hand');
       }
-      const world = activeWorld();
-      return {
-        version: 3, type: 'pixel-worlds-designer',
-        width: state.cols, height: state.rows, outputWidth: el.resultCanvas.width,
-        stackBlocks: el.stackToggle.checked,
-        world: world ? { id: world.id, name: world.name, src: world.src, category: 'worlds' } : null,
-        assets: [...used.values()],
-        uploads: state.uploads.filter(a => !used.has(a.id)).map(a => ({ id: a.id, name: a.name, src: a.src, category: a.category })),
-        matrix
-      };
-    }
-    function download(url, filename) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-    function saveProject() {
-      const blob = new Blob([JSON.stringify(projectData())], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      download(url, `pixel-world-${Date.now()}.json`);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    function waitForImage(src) {
-      const ready = getImage(src);
-      if (ready) return Promise.resolve();
-      const img = images.get(src);
-      if (img.complete) return Promise.resolve();
-      return new Promise(resolve => {
-        img.addEventListener('load', resolve, { once: true });
-        img.addEventListener('error', resolve, { once: true });
-      });
-    }
-    async function saveImage() {
-      const sources = new Set();
-      if (activeWorld()) sources.add(activeWorld().src);
-      for (const row of state.map) for (const stack of row) for (const item of stack) sources.add(item.src);
-      await Promise.all([...sources].map(waitForImage));
-      renderScene(true);
-      el.resultCanvas.toBlob(blob => {
-        if (!blob) return alert(t('imageError'));
-        const url = URL.createObjectURL(blob);
-        download(url, `pixel-world-${Date.now()}.png`);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        requestRender();
-      }, 'image/png');
-    }
-    async function addUploads(files) {
-      const category = el.uploadCategory.value;
-      for (const file of files) {
-        if (!file.type.startsWith('image/')) continue;
-        const src = await readDataUrl(file);
-        registerAsset({ id: `upload:${uid()}`, name: prettyName(file.name), src, category, builtIn: false }, true);
+      function setColor(value) {
+        color = value;
+        $('colorInput').value = value;
+        document.querySelectorAll('.swatch').forEach(button => button.classList.toggle('active',button.dataset.color === value));
       }
-      renderUploads();
-      renderAssetPanel();
-    }
-    function removeUpload(id) {
-      const asset = state.byId.get(id);
-      if (!asset) return;
-      state.uploads = state.uploads.filter(item => item.id !== id);
-      state.byId.delete(id);
-      if (state.bySrc.get(asset.src) === asset) state.bySrc.delete(asset.src);
-      if (state.brush?.id === id) selectTool('pan');
-      renderUploads();
-      renderAssetPanel();
-    }
-    function clearWorldBackground() {
-      if (!activeWorld()) return;
-      pushWorldUndo();
-      state.worldAsset = null;
-      state.customWorld = null;
-      el.worldBackgroundInput.value = '';
-      requestRender();
-      renderAssetPanel();
-    }
-    const isCompact = () => matchMedia('(max-width: 1023px)').matches;
-    function updateMobileDock() {
-      for (const [button, name] of [[el.mobileToolsBtn, 'tools'], [el.mobileAssetsBtn, 'asset']]) {
-        const open = document.body.classList.contains(`${name}-panel-open`);
-        button.classList.toggle('selected-item', open);
-        button.setAttribute('aria-expanded', String(open));
+      function cellAt(event) {
+        const box = canvas.getBoundingClientRect();
+        const x = Math.floor((event.clientX-box.left)/box.width*C);
+        const y = Math.floor((event.clientY-box.top)/box.height*R);
+        return (x >= 0 && x < C && y >= 0 && y < R) ? {x,y} : null;
       }
-    }
-    function closeMobilePanels() {
-      document.body.classList.remove('tools-panel-open', 'asset-panel-open', 'settings-panel-open');
-      el.worldSettings.open = false;
-      updateMobileDock();
-    }
-    function toggleMobilePanel(name) {
-      const active = document.body.classList.contains(`${name}-panel-open`);
-      closeMobilePanels();
-      if (!active) {
-        document.body.classList.add(`${name}-panel-open`);
-        if (name === 'settings') el.worldSettings.open = true;
+      function stamp(x,y) {
+        const size = +(currentTool === 'eraser' ? $('eraserSize').value : $('brushSize').value);
+        const offset = Math.floor((size-1)/2);
+        for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
+          const xx=x+dx-offset, yy=y+dy-offset;
+          if(xx<0||xx>=C||yy<0||yy>=R)continue;
+          cells[yy*C+xx] = currentTool === 'eraser' ? null : color;
+        }
       }
-      updateMobileDock();
-    }
-    function toggleAssetPanel(open) {
-      if (isCompact()) {
-        if (open) { closeMobilePanels(); document.body.classList.add('asset-panel-open'); }
-        else document.body.classList.remove('asset-panel-open');
-        updateMobileDock();
-      } else document.body.classList.toggle('asset-panel-open', open);
-    }
-    function syncMobileLayout() {
-      if (!isCompact()) return;
-      const bottom = el.designerHeader.getBoundingClientRect().bottom;
-      document.documentElement.style.setProperty('--mobile-drawer-top', `${Math.max(45, Math.ceil(bottom + 5))}px`);
-    }
-    function setZoom(value, center = false) {
-      state.autoFill = false;
-      state.zoom = clamp(value, .12, 12);
-      fitCanvas(center);
-      requestRender();
-    }
-    function zoomAt(clientX, clientY, factor) {
-      const old = el.resultCanvas.getBoundingClientRect();
-      const fractionX = clamp((clientX - old.left) / Math.max(1, old.width), 0, 1);
-      const fractionY = clamp((clientY - old.top) / Math.max(1, old.height), 0, 1);
-      const next = clamp(state.zoom * factor, .12, 12);
-      if (next === state.zoom) return;
-      state.autoFill = false;
-      state.zoom = next;
-      fitCanvas(false);
-      requestAnimationFrame(() => {
-        const rect = el.resultCanvas.getBoundingClientRect();
-        el.canvasViewport.scrollLeft += rect.left + fractionX * rect.width - clientX;
-        el.canvasViewport.scrollTop += rect.top + fractionY * rect.height - clientY;
-        requestRender();
-      });
-    }
-    function syncFullscreen() {
-      const full = Boolean(document.fullscreenElement || state.fallbackFullscreen);
-      const entering = full && !state.fullscreenActive;
-      state.fullscreenActive = full;
-      document.body.classList.toggle('app-fullscreen', full);
-      el.fullscreenBtn.textContent = `⛶ ${t(full ? 'exitFullscreen' : 'fullscreen')}`;
-      requestAnimationFrame(() => {
-        if (entering) state.zoom = Math.max(state.zoom, fullscreenPanZoom());
-        else if (state.autoFill) state.zoom = full ? fullscreenPanZoom() : mobileCoverZoom();
-        fitCanvas(true); syncMobileLayout();
-      });
-    }
-    function toggleFullscreen() {
-      if (document.fullscreenElement || state.fallbackFullscreen) {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        state.fallbackFullscreen = false;
-        syncFullscreen();
-      } else if (document.fullscreenEnabled && el.app.requestFullscreen) {
-        el.app.requestFullscreen().catch(() => { state.fallbackFullscreen = true; syncFullscreen(); });
-      } else {
-        state.fallbackFullscreen = true;
-        syncFullscreen();
+      function line(a,b) {
+        const steps = Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+        for (let i=0;i<=steps;i++) {
+          const t=steps ? i/steps : 0;
+          stamp(Math.round(a.x+(b.x-a.x)*t),Math.round(a.y+(b.y-a.y)*t));
+        }
+        hasWorld = true;
+        draw();
       }
-    }
-    function beginPinch() {
-      const [a, b] = [...state.pointers.values()];
-      if (!a || !b) return;
-      if (state.stroke) commitStroke();
-      state.pointer = null;
-      state.draft = null;
-      updateSelectionOverlay();
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const rect = el.resultCanvas.getBoundingClientRect();
-      state.pinch = {
-        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom: state.zoom,
-        rx: clamp((mid.x - rect.left) / Math.max(1, rect.width), 0, 1),
-        ry: clamp((mid.y - rect.top) / Math.max(1, rect.height), 0, 1)
-      };
-    }
-    function updatePinch() {
-      if (!state.pinch || state.pointers.size < 2) return;
-      const [a, b] = [...state.pointers.values()];
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      state.autoFill = false;
-      state.zoom = clamp(state.pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y) / state.pinch.distance, .12, 12);
-      fitCanvas(false);
-      const pinch = state.pinch;
-      requestAnimationFrame(() => {
-        const rect = el.resultCanvas.getBoundingClientRect();
-        el.canvasViewport.scrollLeft += rect.left + pinch.rx * rect.width - mid.x;
-        el.canvasViewport.scrollTop += rect.top + pinch.ry * rect.height - mid.y;
-      });
-    }
-    function processTap(position) {
-      if (!position) return;
-      if (state.brush === 'picker') return pickCell(position);
-      if (state.brush === 'pan') return;
-      if (state.brush === 'eraser') {
-        beginStroke(); modifyCell(position); commitStroke(); return;
+      function fill(start) {
+        const oldColor=cells[start], newColor=color;
+        if(oldColor===newColor)return;
+        remember();
+        const queue=[start];
+        cells[start]=newColor;
+        for(let head=0;head<queue.length;head++){
+          const i=queue[head], x=i%C, y=Math.floor(i/C);
+          const neighbors=[];
+          if(x>0)neighbors.push(i-1);
+          if(x<C-1)neighbors.push(i+1);
+          if(y>0)neighbors.push(i-C);
+          if(y<R-1)neighbors.push(i+C);
+          for(const j of neighbors)if(cells[j]===oldColor){cells[j]=newColor;queue.push(j);}
+        }
+        hasWorld=true;draw();status(`${queue.length} hücre dolduruldu.`);
       }
-      const asset = state.brush;
-      if (!asset || typeof asset !== 'object') return;
-      if (!el.stackToggle.checked && categoryMatches(cellStack(position.x, position.y), asset.category).length) {
-        deleteCategoryAt(position, asset.category);
-      } else {
-        beginStroke(); modifyCell(position); commitStroke();
-      }
-    }
-    function handlePointerDown(event) {
-      if (event.pointerType === 'touch') {
-        state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (state.pointers.size >= 2) {
-          beginPinch();
-          event.preventDefault();
+      canvas.addEventListener('pointerdown',event=>{
+        if(event.button!==0)return;
+        if(currentTool==='hand'){
+          pan={x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+          canvas.classList.add('grabbing');
+          canvas.setPointerCapture(event.pointerId);
           return;
         }
-      }
-      try { el.canvasViewport.setPointerCapture(event.pointerId); } catch {}
-      if (event.button === 2 || state.brush === 'pan') {
-        state.pointer = { type: 'pan', id: event.pointerId, startX: event.clientX, startY: event.clientY,
-          scrollX: el.canvasViewport.scrollLeft, scrollY: el.canvasViewport.scrollTop };
-        el.canvasViewport.classList.add('is-panning');
-        event.preventDefault();
-        return;
-      }
-      if (event.button !== 0) return;
-      const position = gridPosition(event);
-      if (!position) return;
-      if (state.brush === 'clone') {
-        if (state.selection) {
-          const preview = state.preview;
-          const within = preview && position.x >= preview.x && position.y >= preview.y
-            && position.x < preview.x + state.selection.bounds.w && position.y < preview.y + state.selection.bounds.h;
-          const offsetX = within ? position.x - preview.x : 0;
-          const offsetY = within ? position.y - preview.y : 0;
-          state.pointer = { type: 'clone-move', id: event.pointerId, offsetX, offsetY, last: position };
-          moveClonePreview({ x: position.x - offsetX, y: position.y - offsetY });
-        } else {
-          state.pointer = { type: 'clone', id: event.pointerId, start: position, last: position,
-            clientX: event.clientX, clientY: event.clientY, moved: false };
-        }
-        event.preventDefault();
-        return;
-      }
-      if (event.pointerType === 'touch') {
-        state.pointer = { type: 'touch-pending', id: event.pointerId, startX: event.clientX,
-          startY: event.clientY, last: position };
-        event.preventDefault();
-        return;
-      }
-      if (state.brush === 'picker') {
-        pickCell(position);
-        return;
-      }
-      if (!el.stackToggle.checked && state.brush && typeof state.brush === 'object' && categoryMatches(cellStack(position.x, position.y), state.brush.category).length) {
-        state.pointer = { type: 'delete-pending', id: event.pointerId, start: position,
-          clientX: event.clientX, clientY: event.clientY, moved: false };
-        return;
-      }
-      beginStroke();
-      state.pointer = { type: 'paint', id: event.pointerId };
-      modifyCell(position);
-      event.preventDefault();
-    }
-    function handlePointerMove(event) {
-      if (event.pointerType === 'touch' && state.pointers.has(event.pointerId)) {
-        state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (state.pointers.size >= 2) {
-          if (!state.pinch) beginPinch();
-          updatePinch();
-          event.preventDefault();
+        const p=cellAt(event);
+        if(!p)return;
+        if(currentTool==='picker'){
+          const picked=cells[p.y*C+p.x];
+          if(picked){setColor(picked);setTool('brush');status(`Renk seçildi: ${picked}`);}
           return;
         }
-      }
-      const action = state.pointer;
-      if (!action || action.id !== event.pointerId) return;
-      if (action.type === 'pan') {
-        el.canvasViewport.scrollLeft = action.scrollX - (event.clientX - action.startX);
-        el.canvasViewport.scrollTop = action.scrollY - (event.clientY - action.startY);
+        if(currentTool==='fill'){fill(p.y*C+p.x);return;}
+        remember();drawing=true;previousCell=p;
+        canvas.setPointerCapture(event.pointerId);
+        line(p,p);
         event.preventDefault();
-        return;
-      }
-      if (action.type === 'clone-move') {
-        const position = gridPosition(event);
-        if (position) {
-          action.last = position;
-          moveClonePreview({ x: position.x - action.offsetX, y: position.y - action.offsetY });
-        }
-        event.preventDefault();
-        return;
-      }
-      if (action.type === 'clone') {
-        const position = gridPosition(event);
-        if (position) action.last = position;
-        if (Math.hypot(event.clientX - action.clientX, event.clientY - action.clientY) > DRAG_LIMIT) action.moved = true;
-        if (action.moved) {
-          state.draft = regionBetween(action.start, action.last);
-          updateSelectionOverlay();
-        }
-        event.preventDefault();
-        return;
-      }
-      if (action.type === 'delete-pending') {
-        if (Math.hypot(event.clientX - action.clientX, event.clientY - action.clientY) > DRAG_LIMIT) action.moved = true;
-        return;
-      }
-      if (action.type === 'touch-pending') {
-        const distance = Math.hypot(event.clientX - action.startX, event.clientY - action.startY);
-        action.last = gridPosition(event) || action.last;
-        if (distance <= DRAG_LIMIT || state.brush === 'picker') return;
-        beginStroke();
-        action.type = 'paint';
-        modifyCell(action.last);
-        return;
-      }
-      if (action.type === 'paint') {
-        const position = gridPosition(event);
-        if (position) modifyCell(position);
-        event.preventDefault();
-      }
-    }
-    function handlePointerUp(event, cancelled = false) {
-      if (event.pointerType === 'touch') {
-        state.pointers.delete(event.pointerId);
-        if (state.pointers.size < 2) state.pinch = null;
-      }
-      const action = state.pointer;
-      if (!action || action.id !== event.pointerId) return;
-      if (action.type === 'paint') {
-        commitStroke();
-      } else if (!cancelled && action.type === 'touch-pending') {
-        processTap(gridPosition(event) || action.last);
-      } else if (!cancelled && action.type === 'delete-pending' && !action.moved) {
-        const position = gridPosition(event);
-        if (position?.x === action.start.x && position?.y === action.start.y) deleteCategoryAt(position, state.brush.category);
-      } else if (action.type === 'clone') {
-        if (!cancelled) {
-          if (action.moved) captureRegion(regionBetween(action.start, action.last));
-          else captureRegion(regionBetween(action.start, action.start));
-        }
-        state.draft = null;
-        updateSelectionOverlay();
-      } else if (action.type === 'clone-move') {
-        // Placement is intentionally not committed until ✓ is pressed.
-        updateSelectionOverlay();
-      }
-      state.pointer = null;
-      el.canvasViewport.classList.remove('is-panning');
-    }
+      });
+      canvas.addEventListener('pointermove',event=>{
+        if(pan){viewport.scrollLeft=pan.left+pan.x-event.clientX;viewport.scrollTop=pan.top+pan.y-event.clientY;return;}
+        if(!drawing)return;
+        const p=cellAt(event);
+        if(p){line(previousCell,p);previousCell=p;}
+      });
+      function stop(){drawing=false;previousCell=null;pan=null;canvas.classList.remove('grabbing');}
+      canvas.addEventListener('pointerup',stop);
+      canvas.addEventListener('pointercancel',stop);
+      canvas.addEventListener('lostpointercapture',stop);
+      canvas.addEventListener('contextmenu',event=>event.preventDefault());
 
-    buildCatalog();
-    el.createGridBtn.addEventListener('click', () => createWorld(true));
-    el.gridWidth.addEventListener('input', updateSizeLabel);
-    el.gridHeight.addEventListener('input', updateSizeLabel);
-    el.outputWidth.addEventListener('input', () => {
-      updateSizeLabel();
-      setupCanvas();
-      requestRender();
-    });
-    el.jsonInput.addEventListener('change', event => {
-      const file = event.target.files[0];
-      if (file) loadProject(file);
-    });
-    el.saveProjectBtn.addEventListener('click', saveProject);
-    el.saveImageBtn.addEventListener('click', saveImage);
-    for (const [button, tool] of [[el.panBtn,'pan'], [el.eraserBtn,'eraser'], [el.pickerBtn,'picker'], [el.cloneBtn,'clone']]) {
-      button.addEventListener('click', () => { selectTool(tool); if (isCompact()) closeMobilePanels(); });
-    }
-    el.languageSelect.addEventListener('change', () => {
-      state.lang = el.languageSelect.value === 'en' ? 'en' : 'tr';
-      applyLanguage();
-    });
-    for (const button of [el.confirmCloneBtn, el.cancelCloneBtn]) {
-      button.addEventListener('pointerdown', event => event.stopPropagation());
-      button.addEventListener('pointerup', event => event.stopPropagation());
-    }
-    el.confirmCloneBtn.addEventListener('click', event => { event.stopPropagation(); confirmClone(); });
-    el.cancelCloneBtn.addEventListener('click', event => { event.stopPropagation(); cancelClone(); });
-    el.undoBtn.addEventListener('click', undo);
-    el.mobileUndoBtn.addEventListener('click', undo);
-    el.mobileToolsBtn.addEventListener('click', () => toggleMobilePanel('tools'));
-    el.mobileAssetsBtn.addEventListener('click', () => toggleMobilePanel('asset'));
-    el.closeToolsPanelBtn.addEventListener('click', closeMobilePanels);
-    el.mobileBackdrop.addEventListener('click', closeMobilePanels);
-    el.openSettingsBtn.addEventListener('click', () => toggleMobilePanel('settings'));
-    el.worldSettings.addEventListener('toggle', () => {
-      if (isCompact() && !el.worldSettings.open) {
-        document.body.classList.remove('settings-panel-open');
-        updateMobileDock();
+      function loadImage(file) {
+        if(!file)return;
+        if(!file.type.startsWith('image/')){status('Lütfen PNG, JPG veya WebP görseli seçin.',true);return;}
+        const request=++uploadNumber, url=URL.createObjectURL(file);
+        $('generateBtn').disabled=true;
+        $('removeBgBtn').disabled=true;
+        status('Görsel okunuyor...');
+        const image=new Image();
+        image.onload=()=>{
+          if(request!==uploadNumber){URL.revokeObjectURL(url);return;}
+          if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>32000000){
+            URL.revokeObjectURL(url);status('Görsel çok büyük veya okunamıyor (maksimum 32 milyon piksel).',true);return;
+          }
+          const sc=document.createElement('canvas');
+          sc.width=image.naturalWidth;sc.height=image.naturalHeight;
+          sc.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0);
+          source=sc;imageName=file.name.replace(/\.[^.]+$/,'');
+          if(imageUrl)URL.revokeObjectURL(imageUrl);
+          imageUrl=url;
+          $('preview').src=url;
+          $('preview').classList.remove('hidden');
+          $('noImage').classList.add('hidden');
+          $('imageMeta').textContent=`${image.naturalWidth} × ${image.naturalHeight} px • 80 × 60 bloktan ilk 57 satır kullanılacak.`;
+          $('generateBtn').disabled=false;
+          $('removeBgBtn').disabled=false;
+          status(`“${file.name}” yüklendi. “Dünyayı Otomatik Oluştur”a basarak görseli haritaya aktarın.`);
+        };
+        image.onerror=()=>{URL.revokeObjectURL(url);status('Görsel açılamadı. Farklı bir dosya deneyin.',true);};
+        image.src=url;
       }
-    });
-    el.blockInput.addEventListener('change', async event => {
-      if (event.target.files.length) await addUploads(event.target.files);
-      event.target.value = '';
-    });
-    el.blockPreview.addEventListener('click', event => {
-      const remove = event.target.closest('[data-remove-upload]');
-      if (remove) return removeUpload(remove.dataset.removeUpload);
-      const item = event.target.closest('[data-upload-id]');
-      if (item) selectAsset(state.byId.get(item.dataset.uploadId));
-    });
-    el.worldBackgroundInput.addEventListener('change', async event => {
-      const file = event.target.files[0];
-      if (!file) return;
-      const src = await readDataUrl(file);
-      pushWorldUndo();
-      state.customWorld = { id: `custom-world:${uid()}`, name: prettyName(file.name), src, category: 'worlds' };
-      state.worldAsset = null;
-      requestRender();
-      renderAssetPanel();
-    });
-    el.autoRecreateBtn.addEventListener('click', autoRecreateWorld);
-    el.usedPalette.addEventListener('click', event => {
-      const item = event.target.closest('[data-used-src]');
-      if (item) {
-        selectAsset(state.bySrc.get(item.dataset.usedSrc));
-        if (isCompact()) closeMobilePanels();
-      }
-    });
-    el.assetCategories.addEventListener('click', event => {
-      const button = event.target.closest('[data-category]');
-      if (!button) return;
-      state.category = button.dataset.category;
-      state.page = 0;
-      renderAssetPanel();
-    });
-    el.assetGrid.addEventListener('click', event => {
-      const item = event.target.closest('[data-asset-id]');
-      if (item) {
-        selectAsset(state.byId.get(item.dataset.assetId));
-        if (isCompact()) toggleAssetPanel(false);
-      }
-    });
-    el.assetSearch.addEventListener('input', () => {
-      state.search = el.assetSearch.value;
-      state.page = 0;
-      renderAssetPanel();
-    });
-    el.assetPrevBtn.addEventListener('click', () => { state.page--; renderAssetPanel(); });
-    el.assetNextBtn.addEventListener('click', () => { state.page++; renderAssetPanel(); });
-    el.clearWorldBtn.addEventListener('click', clearWorldBackground);
-    el.assetPanelToggle.addEventListener('click', () => toggleAssetPanel(true));
-    el.closeAssetPanelBtn.addEventListener('click', () => toggleAssetPanel(false));
-    el.zoomOutBtn.addEventListener('click', () => setZoom(state.zoom / 1.2));
-    el.zoomInBtn.addEventListener('click', () => setZoom(state.zoom * 1.2));
-    el.fitBtn.addEventListener('click', () => setZoom(1, true));
-    el.fullscreenBtn.addEventListener('click', toggleFullscreen);
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement) state.fallbackFullscreen = false;
-      syncFullscreen();
-    });
-    el.canvasViewport.addEventListener('wheel', event => {
-      event.preventDefault();
-      zoomAt(event.clientX, event.clientY, event.deltaY < 0 ? 1.12 : 1 / 1.12);
-    }, { passive: false });
-    el.canvasViewport.addEventListener('contextmenu', event => event.preventDefault());
-    el.canvasViewport.addEventListener('pointerdown', handlePointerDown);
-    el.canvasViewport.addEventListener('pointermove', handlePointerMove);
-    el.canvasViewport.addEventListener('pointerup', event => handlePointerUp(event));
-    el.canvasViewport.addEventListener('pointercancel', event => handlePointerUp(event, true));
-    document.addEventListener('keydown', event => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
-        event.preventDefault(); undo();
-      }
-      if (event.key === 'Escape') {
-        if (isCompact() && (document.body.classList.contains('tools-panel-open') || document.body.classList.contains('asset-panel-open') || document.body.classList.contains('settings-panel-open'))) {
-          closeMobilePanels(); return;
+      function generateWorld() {
+        if(!source){status('Önce bir görsel yükleyin.',true);return;}
+        try {
+          const sample=document.createElement('canvas');
+          sample.width=C;sample.height=SOURCE_R;
+          const s=sample.getContext('2d',{willReadFrequently:true});
+          s.clearRect(0,0,C,SOURCE_R);
+          s.imageSmoothingEnabled=true;
+          s.imageSmoothingQuality='high';
+          s.drawImage(source,0,0,C,SOURCE_R);
+          const rgba=s.getImageData(0,0,C,SOURCE_R).data;
+          remember();
+          let count=0;
+          for(let y=0;y<R;y++)for(let x=0;x<C;x++){
+            const i=(y*C+x)*4, alpha=rgba[i+3];
+            if(alpha<48){cells[y*C+x]=null;continue;}
+            const hex=n=>n.toString(16).padStart(2,'0');
+            cells[y*C+x]='#'+hex(rgba[i])+hex(rgba[i+1])+hex(rgba[i+2]);
+            count++;
+          }
+          hasWorld=true;draw();fit();
+          status(`Dünya oluşturuldu: ${C} sütun × ${R} satır, ${count} dolu hücre. Görselin alttaki 3 satırı (${C*3} blok) işlenmedi.`);
+        } catch(error) {
+          console.error(error);
+          status('Görsel dünya haritasına aktarılırken hata oluştu.',true);
         }
-        if (state.fallbackFullscreen) { state.fallbackFullscreen = false; syncFullscreen(); }
-        else if (state.brush === 'clone') resetSelection();
       }
-    });
-    window.addEventListener('resize', () => requestAnimationFrame(() => {
-      if (!isCompact()) closeMobilePanels();
-      if (state.autoFill) state.zoom = state.fullscreenActive ? fullscreenPanZoom() : mobileCoverZoom();
-      fitCanvas(state.autoFill); syncMobileLayout();
-    }));
-    window.addEventListener('orientationchange', () => requestAnimationFrame(() => {
-      if (state.autoFill) state.zoom = state.fullscreenActive ? fullscreenPanZoom() : mobileCoverZoom();
-      fitCanvas(true); syncMobileLayout();
-    }));
-    if ('ResizeObserver' in window) new ResizeObserver(() => fitCanvas(false)).observe(el.canvasViewport);
+      function removeBackground() {
+        if(!source){status('Önce bir görsel yükleyin.',true);return;}
+        try {
+          const w=source.width,h=source.height;
+          const context=source.getContext('2d',{willReadFrequently:true});
+          const image=context.getImageData(0,0,w,h), data=image.data;
+          const base=0, r=data[base],g=data[base+1],b=data[base+2];
+          const tolerance=+$('tolerance').value;
+          const seen=new Uint8Array(w*h), queue=new Int32Array(w*h);
+          let head=0,tail=0;
+          function add(p) {
+            if(seen[p])return;
+            seen[p]=1;
+            const q=p*4;
+            if(Math.max(Math.abs(data[q]-r),Math.abs(data[q+1]-g),Math.abs(data[q+2]-b))>tolerance)return;
+            queue[tail++]=p;
+          }
+          for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}
+          for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
+          while(head<tail){
+            const p=queue[head++], x=p%w;
+            data[p*4+3]=0;
+            if(x>0)add(p-1);
+            if(x<w-1)add(p+1);
+            if(p>=w)add(p-w);
+            if(p<w*(h-1))add(p+w);
+          }
+          if(!tail){status('Seçili toleransta silinecek arka plan bulunamadı.');return;}
+          context.putImageData(image,0,0);
+          $('preview').src=source.toDataURL('image/png');
+          generateWorld();
+          status(`Arka plan temizlendi: ${tail.toLocaleString('tr-TR')} piksel şeffaf yapıldı. Güncellenen görsel World Designer'a aktarıldı.`);
+        }catch(error){console.error(error);status('Arka plan kaldırılırken hata oluştu.',true);}
+      }
+      function download(blob,name) {
+        const url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),2000);
+      }
+      function saveJSON(){
+        const json=JSON.stringify({version:1,width:C,height:R,cells});
+        download(new Blob([json],{type:'application/json'}),(imageName||'world')+'.json');
+        status('Dünya JSON dosyasına kaydedildi.');
+      }
+      async function openJSON(file){
+        if(!file)return;
+        try{
+          const map=JSON.parse(await file.text());
+          if(map.width!==C||map.height!==R||!Array.isArray(map.cells)||map.cells.length!==C*R)throw Error('Harita boyutu geçersiz');
+          const valid=map.cells.every(value=>value===null||(typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value)));
+          if(!valid)throw Error('Hücre renkleri geçersiz');
+          remember();cells=map.cells.slice();hasWorld=true;draw();fit();
+          status('JSON dünya projesi açıldı.');
+        }catch(error){status('JSON açılamadı: '+error.message,true);}
+      }
+      function savePNG(){
+        const output=document.createElement('canvas');
+        output.width=C*32;output.height=R*32;
+        const out=output.getContext('2d');
+        for(let i=0;i<cells.length;i++){
+          if(!cells[i])continue;
+          out.fillStyle=cells[i];
+          out.fillRect((i%C)*32,Math.floor(i/C)*32,32,32);
+        }
+        output.toBlob(blob=>{
+          if(!blob){status('PNG oluşturulamadı.',true);return;}
+          download(blob,(imageName||'world')+'.png');
+          status(`Dünya PNG olarak dışa aktarıldı: ${output.width} × ${output.height} px.`);
+        },'image/png');
+      }
 
-    renderAssetPanel();
-    renderUploads();
-    createWorld(false);
-    applyLanguage();
-    requestAnimationFrame(syncMobileLayout);
+      palette.forEach(value=>{
+        const button=document.createElement('button');
+        button.className='swatch';button.style.background=value;button.title=value;
+        button.dataset.color=value;button.setAttribute('aria-label','Renk '+value);
+        button.onclick=()=>setColor(value);
+        $('swatches').appendChild(button);
+      });
+      setColor(color);
+      document.querySelectorAll('[data-tool]').forEach(button=>button.addEventListener('click',()=>setTool(button.dataset.tool)));
+      $('colorInput').addEventListener('input',event=>setColor(event.target.value));
+      for(const [input,output] of [['brushSize','brushValue'],['eraserSize','eraserValue']]){
+        $(input).addEventListener('input',()=>$(output).textContent=`${$(input).value} × ${$(input).value}`);
+      }
+      $('tolerance').addEventListener('input',()=>{ $('toleranceValue').textContent=$('tolerance').value; });
+      $('uploadBtn').onclick=()=>$('imageInput').click();
+      $('imageInput').onchange=event=>{loadImage(event.target.files[0]);event.target.value='';};
+      $('generateBtn').onclick=generateWorld;
+      $('removeBgBtn').onclick=removeBackground;
+      $('openWorldBtn').onclick=()=>$('worldInput').click();
+      $('worldInput').onchange=event=>{openJSON(event.target.files[0]);event.target.value='';};
+      $('saveWorldBtn').onclick=saveJSON;
+      $('savePngBtn').onclick=savePNG;
+      $('undoBtn').onclick=()=>restore('undo');
+      $('redoBtn').onclick=()=>restore('redo');
+      $('clearBtn').onclick=()=>{remember();cells.fill(null);hasWorld=false;draw();status('Harita temizlendi. Geri Al ile kurtarabilirsiniz.');};
+      $('gridToggle').onchange=draw;
+      $('zoomInBtn').onclick=()=>setZoom(zoom*1.25);
+      $('zoomOutBtn').onclick=()=>setZoom(zoom/1.25);
+      $('fitBtn').onclick=fit;
+      window.addEventListener('keydown',event=>{
+        if(!(event.ctrlKey||event.metaKey)||event.altKey)return;
+        const tag=document.activeElement?.tagName;
+        if(tag==='INPUT'&&document.activeElement.type!=='range')return;
+        if(event.key.toLowerCase()==='z'){event.preventDefault();restore(event.shiftKey?'redo':'undo');}
+        else if(event.key.toLowerCase()==='y'){event.preventDefault();restore('redo');}
+      });
+      viewport.addEventListener('dragover',event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';});
+      viewport.addEventListener('drop',event=>{event.preventDefault();loadImage(event.dataTransfer.files[0]);});
+      draw();requestAnimationFrame(fit);
+    })();
   </script>
 </body>
 </html>
