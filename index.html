@@ -362,6 +362,47 @@
     #imageImportDialog::backdrop { background: rgba(2, 6, 23, .82); }
     #imageImportPreview { display: block; width: 100%; height: auto; image-rendering: pixelated; }
     #imageImportDialog button:disabled { opacity: .4; cursor: not-allowed; }
+
+    #importWorldBtn {
+      background: #16a34a !important; color: #fff !important;
+      border: 1px solid #4ade80 !important; border-radius: 9px;
+      padding: 9px 13px !important; font-weight: 700;
+      box-shadow: 0 2px 10px #16a34a38;
+      cursor: pointer;
+    }
+    #importWorldBtn:hover { background: #15803d !important; }
+    #imageImportInput {
+      position: absolute; width: 1px; height: 1px;
+      padding: 0; overflow: hidden; clip: rect(0,0,0,0);
+      white-space: nowrap; border: 0;
+    }
+    #imageImportDropZone {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 9px;
+      min-height: 150px; padding: 20px 14px;
+      margin-top: 14px; cursor: pointer; text-align: center;
+      background: #0c2d2a; border: 2px dashed #34d399;
+      border-radius: 13px; transition: background-color .15s, border-color .15s;
+    }
+    #imageImportDropZone:hover, #imageImportDropZone.is-dragover {
+      background: #145040; border-color: #86efac;
+    }
+    #imageImportInput:focus-visible + #imageImportDropZone {
+      outline: 3px solid #67e8f9; outline-offset: 3px;
+    }
+    #imageImportDropZone .upload-icon {
+      display: grid; place-items: center; width: 40px; height: 40px;
+      border-radius: 12px; background: #166534; color: #dcfce7;
+    }
+    #imageImportDropZone .upload-title {
+      display: inline-block; padding: 8px 17px; border-radius: 8px;
+      background: #16a34a; color: white; font-size: 14px; font-weight: 750;
+    }
+    #imageImportDropZone .upload-hint { color: #cbd5e1; font-size: 12px; }
+    #imageImportSelected {
+      display: block; max-width: 100%; overflow-wrap: anywhere;
+      color: #a7f3d0; font-size: 12px; font-weight: 600;
+    }
   </style>
 </head>
 <body class="planner-mode m-0 overflow-x-hidden bg-slate-950 font-sans text-white">
@@ -599,7 +640,16 @@
       <button id="closeImageImportBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-1.5 text-lg" aria-label="Close">×</button>
     </div>
     <p class="my-3 text-xs leading-5 text-slate-300" data-i18n="importWorldHelp">Optional: Upload a PNG, JPG or WebP image. The first 57 rows of an 80 × 60 tile image will be turned into editable blocks; the bottom 3 rows are ignored.</p>
-    <input id="imageImportInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs text-white">
+    <input id="imageImportInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+    <label id="imageImportDropZone" for="imageImportInput">
+      <span class="upload-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      </span>
+      <span class="upload-title" data-i18n="selectWorldImage">Select Image</span>
+      <span class="upload-hint" data-i18n="dropWorldImage">Click here or drag and drop an image</span>
+      <span class="upload-hint">PNG · JPG · WebP · GIF</span>
+      <span id="imageImportSelected" aria-live="polite" data-i18n="noWorldImageSelected">No image selected</span>
+    </label>
     <div id="imageImportPreviewBox" class="mt-3 hidden overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
       <canvas id="imageImportPreview" width="640" height="456" class="pixelated" aria-label="Import preview"></canvas>
       <p id="imageImportInfo" class="p-2 text-xs text-slate-300"></p>
@@ -628,7 +678,7 @@
     };
     const el = Object.fromEntries([
       'app', 'toolsPanel', 'languageSelect', 'panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn', 'bgWandBtn', 'undoBtn',
-      'importWorldBtn', 'imageImportDialog', 'imageImportInput', 'imageImportPreview', 'imageImportPreviewBox',
+      'importWorldBtn', 'imageImportDialog', 'imageImportInput', 'imageImportDropZone', 'imageImportSelected', 'imageImportPreview', 'imageImportPreviewBox',
       'imageImportInfo', 'imageImportError', 'generateWorldBtn', 'closeImageImportBtn', 'cancelImageImportBtn',
       'mobileDock', 'mobileBackdrop', 'mobileToolsBtn', 'mobileAssetsBtn', 'closeToolsPanelBtn', 'openSettingsBtn', 'mobileUndoBtn', 'worldSettings',
       'stackToggle', 'eraserSizeControl', 'eraserSize', 'autoRemoveBgBtn', 'bgTolerance', 'bgToleranceValue', 'gridToggle', 'jsonPaste', 'loadPastedJSONBtn', 'usedPalette', 'gridWidth', 'gridHeight', 'outputWidth', 'sizeLabel',
@@ -683,6 +733,7 @@
         importWorld: 'Görselden Dünya', importWorldTitle: 'Görselden Dünya Oluştur',
         importWorldHelp: 'İsteğe bağlı: PNG, JPG veya WebP görseli yükleyin. Görsel 80 × 60 bloğa bölünür; alttaki 3 satır atlanır ve kalan 80 × 57 blok düzenlenebilir.',
         autoGenerateWorld: 'Dünyayı Otomatik Oluştur', cancel: 'İptal',
+        selectWorldImage: 'Görsel Seç', dropWorldImage: 'Görsel seçmek için tıkla veya buraya sürükle', noWorldImageSelected: 'Henüz görsel seçilmedi',
         imageImportInfo: '{name} — {width} × {height} piksel → 80 × 57 düzenlenebilir blok',
         imageImportError: 'Görsel açılamadı: {error}', imageImportConfirm: 'Mevcut dünya görselle değiştirilsin mi? Kaydedilmemiş değişiklikler silinecek.',
         imageImportDone: 'Görselden dünya oluşturuldu: 80 × 57 blok. Son 3 satır atlandı.' 
@@ -714,6 +765,7 @@
         importWorld: 'Image to World', importWorldTitle: 'Generate World from Image',
         importWorldHelp: 'Optional: Upload a PNG, JPG or WebP image. It will be divided into 80 × 60 tiles; the bottom 3 rows are ignored and the remaining 80 × 57 blocks are editable.',
         autoGenerateWorld: 'Auto Generate World', cancel: 'Cancel',
+        selectWorldImage: 'Select Image', dropWorldImage: 'Click to select or drag an image here', noWorldImageSelected: 'No image selected',
         imageImportInfo: '{name} — {width} × {height} pixels → 80 × 57 editable blocks',
         imageImportError: 'Unable to open image: {error}', imageImportConfirm: 'Replace the current world with this image? Unsaved changes will be lost.',
         imageImportDone: 'Generated an editable 80 × 57 world from the image. The bottom 3 rows were skipped.' 
@@ -737,6 +789,7 @@
       syncFullscreen();
       renderDataPanels();
       renderUploads();
+      if (!el.imageImportInput.files.length && !pendingWorldImage) el.imageImportSelected.textContent = t('noWorldImageSelected');
     }
     function prettyName(name) {
       return String(name).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, char => char.toUpperCase());
@@ -945,36 +998,81 @@
         painter.drawImage(image, c.x, c.y, c.w, c.h, x, y, width, height);
       } else painter.drawImage(image, x, y, width, height);
     }
+    let generatedBaseCache = null;
+    function generatedBaseCanvas(asset, image) {
+      const width = el.resultCanvas.width, height = el.resultCanvas.height;
+      if (generatedBaseCache?.image === image && generatedBaseCache?.width === width && generatedBaseCache?.height === height) {
+        return generatedBaseCache.canvas;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const painter = canvas.getContext('2d');
+      painter.imageSmoothingEnabled = false;
+      for (let y = 0; y < 57; y++) for (let x = 0; x < 80; x++) {
+        const sx = Math.round(x * image.naturalWidth / 80);
+        const sy = Math.round(y * image.naturalHeight / 60);
+        const sw = Math.max(1, Math.round((x + 1) * image.naturalWidth / 80) - sx);
+        const sh = Math.max(1, Math.round((y + 1) * image.naturalHeight / 60) - sy);
+        const r = cellRect(x, y);
+        painter.drawImage(image, sx, sy, sw, sh, r.x, r.y, r.w, r.h);
+      }
+      generatedBaseCache = { image, width, height, canvas };
+      return canvas;
+    }
+    function isOriginalGeneratedTile(item, asset, image, x, y) {
+      const crop = item?.crop;
+      return item?.id === asset.id && crop &&
+        crop.x === Math.round(x * image.naturalWidth / 80) &&
+        crop.y === Math.round(y * image.naturalHeight / 60) &&
+        crop.w === Math.max(1, Math.round((x + 1) * image.naturalWidth / 80) - crop.x) &&
+        crop.h === Math.max(1, Math.round((y + 1) * image.naturalHeight / 60) - crop.y);
+    }
     function renderScene(exporting = false) {
       const canvas = el.resultCanvas;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
       el.canvasViewport.classList.toggle('transparent-workspace', state.transparentEmpty);
       const world = activeWorld();
-      const image = world && getImage(world.src);
-      if (image) {
-        const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
-        const sw = canvas.width / scale;
-        const sh = canvas.height / scale;
-        ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
+      const worldImage = world && getImage(world.src);
+      let worldDrawing = null;
+      if (worldImage) {
+        const scale = Math.max(canvas.width / worldImage.width, canvas.height / worldImage.height);
+        const sw = canvas.width / scale, sh = canvas.height / scale;
+        worldDrawing = [(worldImage.width - sw) / 2, (worldImage.height - sh) / 2, sw, sh];
+        ctx.drawImage(worldImage, ...worldDrawing, 0, 0, canvas.width, canvas.height);
       } else if (!state.transparentEmpty) {
-        for (let y = 0; y < state.rows; y++) {
-          for (let x = 0; x < state.cols; x++) {
-            const r = cellRect(x, y);
+        for (let y = 0; y < state.rows; y++) for (let x = 0; x < state.cols; x++) {
+          const r = cellRect(x, y);
+          ctx.fillStyle = (x + y) % 2 ? '#16213e' : '#1a1a2e';
+          ctx.fillRect(r.x, r.y, r.w, r.h);
+        }
+      }
+      const generated = state.cols === 80 && state.rows === 57 ? state.generatedWorldAssets[0] : null;
+      const generatedImage = generated && getImage(generated.src);
+      if (generatedImage) ctx.drawImage(generatedBaseCanvas(generated, generatedImage), 0, 0);
+      for (let y = 0; y < state.rows; y++) for (let x = 0; x < state.cols; x++) {
+        const stack = cellStack(x, y);
+        if (!generatedImage && !stack.length) continue;
+        if (generatedImage && stack.length === 1 && isOriginalGeneratedTile(stack[0], generated, generatedImage, x, y)) continue;
+        const r = cellRect(x, y);
+        const ordered = sortedStack(stack);
+        const firstIsOriginal = generatedImage && isOriginalGeneratedTile(ordered[0], generated, generatedImage, x, y);
+        if (generatedImage && !firstIsOriginal) {
+          ctx.clearRect(r.x, r.y, r.w, r.h);
+          if (worldImage) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+            ctx.drawImage(worldImage, ...worldDrawing, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+          } else if (!state.transparentEmpty) {
             ctx.fillStyle = (x + y) % 2 ? '#16213e' : '#1a1a2e';
             ctx.fillRect(r.x, r.y, r.w, r.h);
           }
         }
-      }
-      for (let y = 0; y < state.rows; y++) {
-        for (let x = 0; x < state.cols; x++) {
-          const stack = cellStack(x, y);
-          if (!stack.length) continue;
-          const r = cellRect(x, y);
-          for (const asset of sortedStack(stack)) {
-            const img = getImage(asset.src);
-            if (img) drawTile(ctx, asset.crop ? img : (state.showGrid ? img : cleanTexture(img)), asset, r.x, r.y, r.w, r.h);
-          }
+        for (let i = firstIsOriginal ? 1 : 0; i < ordered.length; i++) {
+          const asset = ordered[i];
+          const img = getImage(asset.src);
+          if (img) drawTile(ctx, asset.crop ? img : (state.showGrid ? img : cleanTexture(img)), asset, r.x, r.y, r.w, r.h);
         }
       }
       if (!state.showGrid) return;
@@ -1326,6 +1424,7 @@
       setStatus('cloneCanceled');
     }
     function forgetGeneratedWorldAssets() {
+      generatedBaseCache = null;
       for (const asset of state.generatedWorldAssets) {
         state.byId.delete(asset.id);
         if (state.bySrc.get(asset.src) === asset) state.bySrc.delete(asset.src);
@@ -1989,7 +2088,7 @@
         const y0 = Math.round(y * image.naturalHeight / 60);
         const x1 = Math.round((x + 1) * image.naturalWidth / 80);
         const y1 = Math.round((y + 1) * image.naturalHeight / 60);
-        let occupied = false;
+        let occupied = Boolean(pixels[(Math.floor((y0 + y1) / 2) * image.naturalWidth + Math.floor((x0 + x1) / 2)) * 4 + 3]);
         for (let py = y0; py < y1 && !occupied; py++) {
           for (let px = x0; px < x1; px++) {
             if (pixels[(py * image.naturalWidth + px) * 4 + 3]) { occupied = true; break; }
@@ -2011,7 +2110,22 @@
     el.importWorldBtn.addEventListener('click', () => el.imageImportDialog.showModal());
     el.closeImageImportBtn.addEventListener('click', () => el.imageImportDialog.close());
     el.cancelImageImportBtn.addEventListener('click', () => el.imageImportDialog.close());
-    el.imageImportInput.addEventListener('change', event => previewWorldImage(event.target.files[0]));
+    function chooseWorldImage(file) {
+      el.imageImportSelected.textContent = file ? file.name : t('noWorldImageSelected');
+      previewWorldImage(file);
+    }
+    el.imageImportInput.addEventListener('change', event => chooseWorldImage(event.target.files[0]));
+    for (const eventName of ['dragenter', 'dragover']) {
+      el.imageImportDropZone.addEventListener(eventName, event => {
+        event.preventDefault(); el.imageImportDropZone.classList.add('is-dragover');
+      });
+    }
+    for (const eventName of ['dragleave', 'drop']) {
+      el.imageImportDropZone.addEventListener(eventName, event => {
+        event.preventDefault(); el.imageImportDropZone.classList.remove('is-dragover');
+        if (eventName === 'drop' && event.dataTransfer?.files.length) chooseWorldImage(event.dataTransfer.files[0]);
+      });
+    }
     el.generateWorldBtn.addEventListener('click', generateWorldFromImage);
     el.createGridBtn.addEventListener('click', () => createWorld(true));
     el.gridWidth.addEventListener('input', updateSizeLabel);
