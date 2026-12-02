@@ -16,34 +16,40 @@ A free, browser-based world designer for Pixel Worlds.
 
 | Özellik | Açıklama |
 |---|---|
-| 🌍 Dünya Boyutu | Varsayılan 80 × 57 blok (2560 × 1920 px). Manuel değiştirilebilir. |
-| 🧱 Katalog | Blocks, Backgrounds, Props ve Worlds kategorileri. |
-| 🎨 Tasarım | Blok yerleştirme, silme, kopyalama ve katman oluşturma. |
-| 📋 Klonlama | Seçilen alanı kopyalama, taşıma ve onaylayarak yerleştirme. |
-| ↩️ Geri Alma | Son yapılan işlemi geri alma. |
-| 💾 Kayıt | PNG olarak indir veya JSON olarak kaydet ve düzenlemeye devam et. |
-| 📱 Mobil | Dokunmatik çizim ve iki parmakla yakınlaştırma. |
+| 🌍 Dünya Boyutu | Varsayılan 80 × 57 blok (2560 × 1920 px çıktı). Boyutlar değiştirilebilir. |
+| 🖼️ Görselden Dünya | 2560 × 1920 px dünya görselini otomatik olarak düzenlenebilir bloklara dönüştür. Görsel 80 × 60 parçaya ayrılır; en alttaki 3 satır kullanılmaz. |
+| 🧱 Katalog | Blocks, Backgrounds, Props ve Worlds kategorileri; özel görsel yükleme desteği. |
+| 🎨 Tasarım | Blok yerleştirme, silme ve aynı hücrede birden fazla katman kullanma. |
+| 📋 Klonlama | Alan seçme, kopyayı taşıma, önizleme ve onaylayarak yerleştirme. |
+| ✨ Arka Plan Kaldırma | Sihirli Değnek veya hassasiyeti ayarlanabilen otomatik arka plan kaldırma. |
+| ↩️ Geri Alma | Son düzenleme işlemini geri al. |
+| 💾 Kaydetme | PNG olarak dışa aktar veya JSON projesi kaydedip daha sonra düzenlemeye devam et. |
+| 📱 Mobil | Dokunmatik düzenleme, iki parmakla yakınlaştırma ve mobil araç menüleri. |
 
 ### 🛠️ Araçlar
 
 | Araç | Görevi |
 |---|---|
-| **Taşı** | Tasarım alanında hareket et. |
-| **Silgi** | Yerleştirilmiş blokları sil. |
-| **Damlalık** | Dünyadaki bir bloğu seç. |
-| **Klonla** | Seçilen alanı başka bir yere kopyala. |
-| **Geri Al** | Son işlemi geri al. |
-| **Stack Blocks** | Aynı hücreye birden fazla katman yerleştir. |
+| **Taşı (Move)** | Dünya üzerinde hareket et. |
+| **Silgi (Eraser)** | Blokları sil. Başlangıç boyutu **1 × 1**; isteğe bağlı büyütülebilir. |
+| **Damlalık (Picker)** | Yerleştirilmiş bir bloğu seç. |
+| **Klonla (Clone)** | Seçilen alanı başka bir yere kopyala. |
+| **Sihirli Değnek (Magic Wand)** | Dokunulan arka plan bölgesini kaldır. |
+| **Remove Background** | Arka planı otomatik kaldır; hassasiyet ayarı kullanılabilir. |
+| **Geri Al (Undo)** | Son işlemi geri al (**Ctrl + Z**). |
+| **Stack Blocks** | Aynı hücreye birden fazla görsel yerleştir. |
+| **Grid / Fit / Fullscreen** | Izgarayı göster/gizle, görünümü sığdır veya tam ekran kullan. |
 
 ### 📖 Nasıl Kullanılır?
 
-1. **Dünya oluştur:** Varsayılan boyutları kullan veya istediğin ölçüleri gir.
-2. **Görsel seç:** Sağdaki katalogdan Blocks, Backgrounds veya Props kategorisini aç.
-3. **Tasarla:** Bir görsel seç ve dünyadaki istediğin hücreye yerleştir.
-4. **Klonla:** Klonla aracını seç, alanı sürükleyerek işaretle ve hedefe dokun. Önizlemeyi sürükleyerek konumlandır. **✓** ile onayla, **×** ile iptal et.
-5. **Kaydet:** PNG indir veya projeni JSON olarak kaydet. Daha sonra JSON dosyasını yükleyerek kaldığın yerden devam et.
+1. **Dünya oluştur:** Varsayılan 80 × 57 blokluk dünyayı kullan veya *World Settings & Project* bölümünden ölçüleri değiştir.
+2. **Görselden dünya oluştur (isteğe bağlı):** Yeşil **Image to World** butonuna bas. **Select Image** alanından bir dünya görseli seç (2560 × 1920 px önerilir). Önizlemeyi kontrol et ve **Auto Generate World** ile düzenlenebilir dünyayı oluştur. Görseli değiştirmek için önizlemenin sağ üstündeki çöp kutusunu kullan.
+3. **Blok seç:** Sağdaki katalogdan Blocks, Backgrounds veya Props kategorisinden bir görsel seç. İstersen kendi görsellerini de yükle.
+4. **Tasarla:** Seçtiğin bloğa yerleştirmek istediğin hücrede dokun veya tıkla. Silgiyle blokları kaldır; gerekirse **Stack Blocks** seçeneğini aç.
+5. **Klonla:** Klonla aracını seç, alanı sürükleyerek işaretle ve hedef konuma dokun. Önizlemeyi taşı, **✓** ile onayla veya **×** ile iptal et.
+6. **Kaydet:** Çalışmanı PNG olarak indir veya JSON projesi olarak kaydet. JSON dosyasını yeniden yükleyerek düzenlemeye devam et.
 
-**Telefon:** Tek dokunuşla blok yerleştir, iki parmakla yakınlaştır veya uzaklaştır. Taşı aracını kullanarak haritada gezinebilirsin.
+**Telefon:** Dokunarak blok yerleştir, iki parmakla yakınlaştır/uzaklaştır ve **Taşı** aracıyla haritada gez.
 
 ---
 
@@ -53,34 +59,41 @@ A free, browser-based world designer for Pixel Worlds.
 
 | Feature | Description |
 |---|---|
-| 🌍 World Size | Default 80 × 57 blocks (2560 × 1920 px). Customizable. |
-| 🧱 Catalog | Blocks, Backgrounds, Props, and Worlds categories. |
-| 🎨 Building | Place, erase, copy, and layer assets. |
-| 📋 Cloning | Select, move, preview, and confirm copied areas. |
+| 🌍 World Size | Default 80 × 57 blocks (2560 × 1920 px output). Dimensions are customizable. |
+| 🖼️ Image to World | Automatically convert a 2560 × 1920 px world image into editable blocks. The image is divided into 80 × 60 tiles; the bottom 3 rows are ignored. |
+| 🧱 Asset Catalog | Blocks, Backgrounds, Props, and Worlds categories, plus custom image uploads. |
+| 🎨 Building | Place, erase, and layer assets within the same cell. |
+| 📋 Cloning | Select an area, move the copy, preview it, and confirm placement. |
+| ✨ Background Removal | Magic Wand and automatic background removal with adjustable sensitivity. |
 | ↩️ Undo | Reverse your last editing action. |
-| 💾 Save & Load | Export PNG or save and reopen editable JSON projects. |
-| 📱 Mobile | Touch controls and pinch-to-zoom support. |
+| 💾 Save & Load | Export PNG files or save and reopen editable JSON projects. |
+| 📱 Mobile | Touch editing, pinch-to-zoom, and mobile tool panels. |
 
 ### 🛠️ Tools
 
 | Tool | Function |
 |---|---|
 | **Move** | Navigate around your world. |
-| **Eraser** | Remove placed blocks. |
-| **Picker** | Select an existing block from the canvas. |
+| **Eraser** | Remove blocks. Starts at **1 × 1** and can be resized. |
+| **Picker** | Select an existing block on the canvas. |
 | **Clone** | Copy a selected area to another location. |
-| **Undo** | Reverse your last action. |
-| **Stack Blocks** | Place multiple layers in the same cell. |
+| **Magic Wand** | Remove the background area you tap. |
+| **Remove Background** | Automatically remove backgrounds with adjustable sensitivity. |
+| **Undo** | Reverse your last action (**Ctrl + Z**). |
+| **Stack Blocks** | Place multiple assets in one cell. |
+| **Grid / Fit / Fullscreen** | Show or hide the grid, fit the canvas, or enter fullscreen. |
 
 ### 📖 How to Use
 
-1. **Create a world:** Use the default dimensions or enter custom values.
-2. **Choose assets:** Open Blocks, Backgrounds, or Props from the catalog.
-3. **Build:** Select an asset and place it on the desired grid cell.
-4. **Clone:** Select the Clone tool and drag to select an area. Tap a destination, drag the preview into position, then press **✓** to confirm or **×** to cancel.
-5. **Save:** Export your design as PNG or save it as JSON. Import your JSON file later to continue editing.
+1. **Create a world:** Use the default 80 × 57 grid or change the dimensions under *World Settings & Project*.
+2. **Generate from an image (optional):** Click the green **Image to World** button. Choose a world image using **Select Image** (2560 × 1920 px recommended). Check the preview, then click **Auto Generate World** to create an editable world. To choose another image, click the trash icon at the top-right of the preview.
+3. **Choose assets:** Select Blocks, Backgrounds, or Props from the catalog. You can also upload custom images.
+4. **Build:** Click or tap a cell to place an asset. Use the Eraser to remove blocks and enable **Stack Blocks** for layering.
+5. **Clone:** Choose the Clone tool and drag to select an area. Tap the destination, move the preview, and press **✓** to confirm or **×** to cancel.
+6. **Save:** Export your world as PNG or save it as a JSON project. Import the JSON later to continue editing.
 
-**Mobile:** Tap to place blocks, pinch with two fingers to zoom, and use the Move tool to navigate around your world.
+**Mobile:** Tap to place blocks, pinch with two fingers to zoom, and use **Move** to navigate around your world.
+
 ---
 
 **Pixel Worlds — World Designer**  
