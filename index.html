@@ -728,7 +728,7 @@
       tr: {
         madeBy: 'Hazırlayan', tools: 'Araçlar', move: 'Taşı', moveTitle: 'Dünyayı hareket ettir', eraser: 'Silgi', picker: 'Damlalık', pickerTitle: 'Blok seçici',
         clone: 'Klonla', cloneTitle: 'Dikdörtgen alan seç ve klonla', wand: 'Sihirli Değnek', wandTitle: 'Dokunarak arka planı kaldır', undo: 'Geri al', undoTitle: 'Geri al / Ctrl+Z',
-        stackBlocks: 'Blokları üst üste koy', cloneHelp: 'Klonla: sürükleyip seç, kopyayı konumlandır, ✓ ile onayla.',
+        stackBlocks: 'Blokları üst üste koy', cloneHelp: 'Sağ tık: üstteki öğeyi tek tek sil. Klonla: alanı seç ve ✓ ile onayla.',
         usedAssets: 'Kullanılan görseller', designer: 'World Designer', settings: 'Dünya Ayarları ve Proje',
         widthBlocks: 'Genişlik (Blok)', heightBlocks: 'Yükseklik (Blok)', outputWidth: 'Çıktı Genişliği (px)',
         newWorld: 'Yeni Dünya', loadProject: 'Proje Yükle', saveProject: 'Projeyi Kaydet', savePNG: 'PNG Kaydet',
@@ -740,7 +740,7 @@
         noAssets: 'Görsel bulunamadı.', noUsedAssets: 'Henüz görsel yerleştirilmedi.', removeAsset: 'Görseli kaldır',
         matchingAssets: '{count} eşleşen görsel', sizeInfo: '{cols} × {rows} blok → {width} × {height} px. Blok ölçüleri Yeni Dünya ile uygulanır.',
         selectAssetHint: 'Katalogdan bir görsel seçin.', toolPan: 'Taşı: sürükleyerek hareket ettir.',
-        toolEraser: 'Silgi: üstteki katmanı siler, alttaki katmanlar kalır.', propsBlocked: 'Blok bulunan hücreye eşya yerleştirilemez.', blocksBlocked: 'Eşya bulunan hücreye blok yerleştirilemez.', toolWand: 'Sihirli değnek: temizlemek istediğin arka plana dokun.', bgBusy: 'Arka plan analiz ediliyor...', bgRemoved: '{count} arka plan karesi kaldırıldı.', bgNoMatch: 'Eşleşen arka plan bulunamadı.', bgTooMuch: 'Neredeyse tüm görsel arka plan olarak algılandı; hassasiyeti azalt.', bgError: 'Arka plan kaldırılamadı: {error}', toolPicker: 'Damlalık: bir görsele dokunarak seç.',
+        toolEraser: 'Silgi: üstteki katmanı siler, alttaki katmanlar kalır. Sağ tık da en üstteki öğeyi tek tek siler.', propsBlocked: 'Blok bulunan hücreye eşya yerleştirilemez.', blocksBlocked: 'Eşya bulunan hücreye blok yerleştirilemez.', toolWand: 'Sihirli değnek: temizlemek istediğin arka plana dokun.', bgBusy: 'Arka plan analiz ediliyor...', bgRemoved: '{count} arka plan karesi kaldırıldı.', bgNoMatch: 'Eşleşen arka plan bulunamadı.', bgTooMuch: 'Neredeyse tüm görsel arka plan olarak algılandı; hassasiyeti azalt.', bgError: 'Arka plan kaldırılamadı: {error}', toolPicker: 'Damlalık: bir görsele dokunarak seç.',
         toolClone: 'Klonla: kopyalanacak alanı sürükleyerek seç.', worldSelected: 'Dünya arka planı: {name}',
         assetSelected: '{category}: {name}', cloneSelected: '{w} × {h} hücre seçildi. Kopyayı yerleştirmek için bir konuma dokun.',
         clonePreviewHint: 'Klon önizlemesi: basılı tutup sürükle; ✓ onaylar, × iptal eder.',
@@ -761,7 +761,7 @@
       en: {
         madeBy: 'Made by', tools: 'Tools', move: 'Move', moveTitle: 'Move / Pan', eraser: 'Eraser', picker: 'Picker', pickerTitle: 'Color Picker',
         clone: 'Clone', cloneTitle: 'Select and clone area', wand: 'Magic Wand', wandTitle: 'Tap to remove background', undo: 'Undo', undoTitle: 'Undo / Ctrl+Z',
-        stackBlocks: 'Stack Blocks', cloneHelp: 'Clone: drag to select, position the copy, then confirm with ✓.',
+        stackBlocks: 'Stack Blocks', cloneHelp: 'Right-click: remove the topmost item, one at a time. Clone: select an area and confirm with ✓.',
         usedAssets: 'Used Assets', designer: 'World Designer', settings: 'World Settings & Project',
         widthBlocks: 'Width (Blocks)', heightBlocks: 'Height (Blocks)', outputWidth: 'Output Width (px)',
         newWorld: 'New World', loadProject: 'Load Project', saveProject: 'Save Project', savePNG: 'Save PNG',
@@ -773,7 +773,7 @@
         noAssets: 'No assets found.', noUsedAssets: 'No assets placed yet.', removeAsset: 'Remove asset',
         matchingAssets: '{count} matching assets', sizeInfo: '{cols} × {rows} blocks → {width} × {height} px. New World applies block dimensions.',
         selectAssetHint: 'Select an asset from the catalog.', toolPan: 'Move: drag to pan.',
-        toolEraser: 'Eraser: remove the top layer; lower layers stay intact.', propsBlocked: 'Props cannot be placed on blocks.', blocksBlocked: 'Blocks cannot be placed on props.', toolWand: 'Magic wand: tap the background area to remove.', bgBusy: 'Detecting background...', bgRemoved: 'Removed {count} background cells.', bgNoMatch: 'No matching background was found.', bgTooMuch: 'Nearly the entire image was detected as background; lower sensitivity.', bgError: 'Unable to remove background: {error}', toolPicker: 'Picker: tap an asset to select it.',
+        toolEraser: 'Eraser: removes the top layer. Right-click also removes one topmost item at a time.', propsBlocked: 'Props cannot be placed on blocks.', blocksBlocked: 'Blocks cannot be placed on props.', toolWand: 'Magic wand: tap the background area to remove.', bgBusy: 'Detecting background...', bgRemoved: 'Removed {count} background cells.', bgNoMatch: 'No matching background was found.', bgTooMuch: 'Nearly the entire image was detected as background; lower sensitivity.', bgError: 'Unable to remove background: {error}', toolPicker: 'Picker: tap an asset to select it.',
         toolClone: 'Clone: drag over an area to select it.', worldSelected: 'World background: {name}',
         assetSelected: '{category}: {name}', cloneSelected: 'Selected {w} × {h} cells. Tap a destination to preview the copy.',
         clonePreviewHint: 'Clone preview: press and drag to move; ✓ confirms, × cancels.',
@@ -1420,18 +1420,31 @@
       }
       const asset = state.brush;
       if (!asset || typeof asset !== 'object' || asset.category === 'worlds') return;
-      if (asset.category === 'props' && stack.some(item => item.category === 'blocks')) {
-        setStatus('propsBlocked');
-        return;
+      if (!el.stackToggle.checked) {
+        if (asset.category === 'props' && stack.some(item => item.category === 'blocks')) {
+          setStatus('propsBlocked');
+          return;
+        }
+        if (asset.category === 'blocks' && stack.some(item => item.category === 'props')) {
+          setStatus('blocksBlocked');
+          return;
+        }
+        if (categoryMatches(stack, asset.category).length) return;
       }
-      if (asset.category === 'blocks' && stack.some(item => item.category === 'props')) {
-        setStatus('blocksBlocked');
-        return;
-      }
-      if (!el.stackToggle.checked && categoryMatches(stack, asset.category).length) return;
       if (!rememberCell(position.x, position.y)) return;
       stack.push({ id: asset.id, name: asset.name, src: asset.src, category: asset.category,
         ...(asset.crop ? { crop: { ...asset.crop } } : {}) });
+      requestRender(false);
+    }
+    function removeTopAt(position) {
+      if (!position) return;
+      const stack = cellStack(position.x, position.y);
+      const key = `${position.x}:${position.y}`;
+      if (!stack.length || state.stroke?.has(key)) return;
+      const top = topVisible(position.x, position.y);
+      if (!top) return;
+      rememberCell(position.x, position.y);
+      stack.splice(stack.lastIndexOf(top), 1);
       requestRender(false);
     }
     function deleteCategoryAt(position, category) {
@@ -1544,15 +1557,19 @@
           if (!source.length) continue;
           const existing = cellStack(x, y);
           const result = cloneStack(existing);
-          for (const category of ['backgrounds', 'props', 'blocks']) {
-            const incoming = source.filter(item => item.category === category);
-            if (!incoming.length) continue;
-            if (category === 'props' && result.some(item => item.category === 'blocks')) continue;
-            if (category === 'blocks' && result.some(item => item.category === 'props')) continue;
-            for (let i = result.length - 1; i >= 0; i--) {
-              if (result[i].category === category) result.splice(i, 1);
+          if (el.stackToggle.checked) {
+            result.push(...cloneStack(source));
+          } else {
+            for (const category of ['backgrounds', 'props', 'blocks']) {
+              const incoming = source.filter(item => item.category === category);
+              if (!incoming.length) continue;
+              if (category === 'props' && result.some(item => item.category === 'blocks')) continue;
+              if (category === 'blocks' && result.some(item => item.category === 'props')) continue;
+              for (let i = result.length - 1; i >= 0; i--) {
+                if (result[i].category === category) result.splice(i, 1);
+              }
+              result.push(...cloneStack(incoming));
             }
-            result.push(...cloneStack(incoming));
           }
           if (sameStack(result, existing)) continue;
           rememberCell(x, y);
@@ -2035,7 +2052,17 @@
         }
       }
       try { el.canvasViewport.setPointerCapture(event.pointerId); } catch {}
-      if (event.button === 2 || state.brush === 'pan') {
+      if (event.button === 2) {
+        const position = gridPosition(event);
+        if (position) {
+          beginStroke();
+          state.pointer = { type: 'erase-top', id: event.pointerId };
+          removeTopAt(position);
+        }
+        event.preventDefault();
+        return;
+      }
+      if (state.brush === 'pan') {
         state.pointer = { type: 'pan', id: event.pointerId, startX: event.clientX, startY: event.clientY,
           scrollX: el.canvasViewport.scrollLeft, scrollY: el.canvasViewport.scrollTop };
         el.canvasViewport.classList.add('is-panning');
@@ -2099,6 +2126,11 @@
       }
       const action = state.pointer;
       if (!action || action.id !== event.pointerId) return;
+      if (action.type === 'erase-top') {
+        if (event.buttons & 2) removeTopAt(gridPosition(event));
+        event.preventDefault();
+        return;
+      }
       if (action.type === 'pan') {
         el.canvasViewport.scrollLeft = action.scrollX - (event.clientX - action.startX);
         el.canvasViewport.scrollTop = action.scrollY - (event.clientY - action.startY);
@@ -2155,7 +2187,7 @@
       }
       const action = state.pointer;
       if (!action || action.id !== event.pointerId) return;
-      if (action.type === 'paint') {
+      if (action.type === 'paint' || action.type === 'erase-top') {
         commitStroke();
       } else if (!cancelled && action.type === 'touch-pending') {
         processTap(gridPosition(event) || action.last);
