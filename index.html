@@ -2053,12 +2053,19 @@
       }
       try { el.canvasViewport.setPointerCapture(event.pointerId); } catch {}
       if (event.button === 2) {
-        const position = gridPosition(event);
-        if (position) {
-          beginStroke();
-          state.pointer = { type: 'erase-top', id: event.pointerId };
-          removeTopAt(position);
-        }
+        const action = {
+          type: 'right-pending', id: event.pointerId,
+          position: gridPosition(event),
+          startX: event.clientX, startY: event.clientY,
+          scrollX: el.canvasViewport.scrollLeft,
+          scrollY: el.canvasViewport.scrollTop
+        };
+        state.pointer = action;
+        action.holdTimer = setTimeout(() => {
+          if (state.pointer !== action || action.type !== 'right-pending') return;
+          action.type = 'pan';
+          el.canvasViewport.classList.add('is-panning');
+        }, 300);
         event.preventDefault();
         return;
       }
@@ -2126,10 +2133,11 @@
       }
       const action = state.pointer;
       if (!action || action.id !== event.pointerId) return;
-      if (action.type === 'erase-top') {
-        if (event.buttons & 2) removeTopAt(gridPosition(event));
-        event.preventDefault();
-        return;
+      if (action.type === 'right-pending') {
+        if (Math.hypot(event.clientX - action.startX, event.clientY - action.startY) <= DRAG_LIMIT) return;
+        clearTimeout(action.holdTimer);
+        action.type = 'pan';
+        el.canvasViewport.classList.add('is-panning');
       }
       if (action.type === 'pan') {
         el.canvasViewport.scrollLeft = action.scrollX - (event.clientX - action.startX);
@@ -2187,7 +2195,14 @@
       }
       const action = state.pointer;
       if (!action || action.id !== event.pointerId) return;
-      if (action.type === 'paint' || action.type === 'erase-top') {
+      clearTimeout(action.holdTimer);
+      if (!cancelled && action.type === 'right-pending') {
+        if (action.position) {
+          beginStroke();
+          removeTopAt(action.position);
+          commitStroke();
+        }
+      } else if (action.type === 'paint') {
         commitStroke();
       } else if (!cancelled && action.type === 'touch-pending') {
         processTap(gridPosition(event) || action.last);
