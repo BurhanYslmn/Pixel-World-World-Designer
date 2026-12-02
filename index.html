@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,6 +19,8 @@
     #canvasViewport { touch-action: none; overscroll-behavior: contain; width: 100%; min-width: 0; flex: 0 0 auto; }
     #resultCanvas { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; }
     #canvasViewport.is-panning { cursor: grabbing; }
+    #eraserCursor { position:absolute; z-index:7; pointer-events:none; border:2px dashed #22d3ee;
+      background:rgba(34,211,238,.14); box-shadow:0 0 10px #22d3ee44; }
     #selectionOverlay {
       position: absolute; pointer-events: none; z-index: 3;
       border: 2px solid #22d3ee; background: #008cff33;
@@ -78,6 +80,14 @@
       #toolsPanel .tool-label { display: none; }
       #toolsPanel .tool-btn { min-width: 0; padding-left: 0; padding-right: 0; }
     }
+
+    /* Transparent cells are checkerboard only in the editor; PNG pixels remain transparent. */
+    #resultCanvas { background: transparent !important; border: 0 !important; }
+    #canvasViewport.transparent-workspace { background-color:#101a2a;
+      background-image:linear-gradient(45deg,#26344b 25%,transparent 25%),linear-gradient(-45deg,#26344b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#26344b 75%),linear-gradient(-45deg,transparent 75%,#26344b 75%);
+      background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0; }
+    #gridControl { white-space: nowrap; }
+    @media(max-width:1023px){#gridControl { padding:4px 6px; }#gridControl span{font-size:11px}}
 
     /* Compact mobile workspace: the canvas stays visible, menus slide over it. */
     #mobileDock, #mobileBackdrop, #closeToolsPanelBtn,
@@ -218,7 +228,7 @@
           <h2 class="text-sm font-bold text-green-400 sm:text-base">🛠 <span data-i18n="tools">Tools</span></h2>
           <div class="flex items-center gap-1">
             <select id="languageSelect" aria-label="Language / Dil" class="rounded-lg border border-slate-700 bg-slate-950 p-1.5 text-xs font-bold text-slate-100">
-              <option value="tr">TR</option><option value="en">EN</option>
+              <option value="en" selected>EN</option><option value="tr">TR</option>
             </select>
             <button id="closeToolsPanelBtn" type="button" data-i18n-aria="close" aria-label="Close" title="Close">×</button>
           </div>
@@ -228,12 +238,24 @@
           <button id="eraserBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="eraser" title="Eraser" data-i18n-aria="eraser" aria-label="Eraser">🧹 <span class="tool-label" data-i18n="eraser">Eraser</span></button>
           <button id="pickerBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="pickerTitle" title="Color Picker" data-i18n-aria="pickerTitle" aria-label="Color Picker">💧 <span class="tool-label" data-i18n="picker">Picker</span></button>
           <button id="cloneBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="cloneTitle" title="Select and clone area" data-i18n-aria="cloneTitle" aria-label="Clone area">▣ <span class="tool-label" data-i18n="clone">Clone</span></button>
+          <button id="bgWandBtn" type="button" class="tool-btn rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="wandTitle" title="Tap background to remove" data-i18n-aria="wandTitle" aria-label="Tap background to remove">🪄 <span class="tool-label" data-i18n="wand">Magic Wand</span></button>
           <button id="undoBtn" type="button" class="tool-btn disabled-tool rounded-lg border-2 border-transparent bg-slate-700 px-2 py-3 text-xs font-bold hover:bg-slate-600 sm:text-sm" data-i18n-title="undoTitle" title="Undo / Ctrl+Z" data-i18n-aria="undo" aria-label="Undo">↶ <span class="tool-label" data-i18n="undo">Undo</span></button>
         </div>
         <label class="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-2 py-3 text-xs font-semibold text-slate-300 lg:justify-start sm:text-sm">
           <input id="stackToggle" type="checkbox" class="h-4 w-4 accent-cyan-500">
           <span data-i18n="stackBlocks">Stack Blocks</span>
         </label>
+        <div id="eraserSizeControl" class="mt-2 hidden rounded-lg border border-slate-700 bg-slate-950 p-2">
+          <label class="text-xs font-semibold text-slate-200" for="eraserSize"><span data-i18n="eraserSize">Eraser size</span></label>
+          <select id="eraserSize" class="mt-1 w-full rounded-md border border-slate-600 bg-slate-800 p-2 text-xs text-white">
+            <option value="1">1 × 1</option><option value="4" selected>4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option>
+          </select>
+        </div>
+        <div class="mt-2 rounded-lg border border-slate-700 bg-slate-950 p-2">
+          <button id="autoRemoveBgBtn" type="button" class="w-full rounded-lg bg-green-700 px-2 py-2 text-xs font-bold hover:bg-green-600" data-i18n="removeBackground">Remove Background</button>
+          <label class="mt-2 block text-xs text-slate-300" for="bgTolerance"><span data-i18n="bgSensitivity">Sensitivity</span>: <output id="bgToleranceValue">55</output></label>
+          <input id="bgTolerance" type="range" min="15" max="105" step="5" value="55" class="mt-2 w-full accent-cyan-500">
+        </div>
         <p class="mt-2 text-xs text-slate-400" data-i18n="cloneHelp">Clone: drag to select, position the copy, then confirm with ✓.</p>
         <div id="usedAssetsSection" class="mt-4 hidden lg:block">
           <h2 class="border-b border-slate-700 pb-2 text-sm font-bold text-green-400" data-i18n="usedAssets">Used Assets</h2>
@@ -276,6 +298,11 @@
               </select>
             </label>
           </div>
+          <details class="mt-3 rounded-lg border border-slate-700 p-2">
+            <summary class="text-xs font-semibold text-slate-200" data-i18n="pasteJSON">Paste JSON project</summary>
+            <textarea id="jsonPaste" rows="4" spellcheck="false" class="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white" data-i18n-placeholder="pasteJSONHint" placeholder="Paste the full JSON here..."></textarea>
+            <button id="loadPastedJSONBtn" type="button" class="mt-2 rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold" data-i18n="loadPastedJSON">Load pasted JSON</button>
+          </details>
           <div id="blockPreview" class="no-scrollbar mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto"></div>
           <label class="mt-2 block text-xs font-bold text-slate-300"><span data-i18n="customBG">Custom World Background (Optional)</span>
             <input id="worldBackgroundInput" type="file" accept="image/*" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 file:mr-2 file:border-0 file:bg-slate-700 file:px-2 file:py-2 file:text-white">
@@ -289,6 +316,7 @@
               <span id="selectionLabel" class="block max-w-[65vw] truncate text-xs text-slate-500" role="status">Katalogdan bir görsel seçin.</span>
             </div>
             <div class="designer-controls flex flex-wrap items-center justify-end gap-1.5">
+              <label id="gridControl" class="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2 py-2 text-xs text-slate-200"><input id="gridToggle" type="checkbox" checked class="accent-cyan-500"><span data-i18n="grid">Grid</span></label>
               <button id="mobileUndoBtn" type="button" class="rounded-lg bg-slate-700 px-2 py-2 text-sm font-bold" data-i18n-aria="undo" aria-label="Undo">↶</button>
               <button id="zoomOutBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-sm font-bold hover:bg-slate-600" data-i18n-aria="zoomOut" aria-label="Zoom out">−</button>
               <button id="fitBtn" type="button" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold hover:bg-slate-600"><span data-i18n="fit">Fit</span></button>
@@ -301,6 +329,7 @@
             <div id="canvasStage" class="relative min-h-full min-w-full">
               <canvas id="resultCanvas" width="2560" height="1920" class="pixelated border border-slate-700 bg-slate-950" data-i18n-title="canvasTitle" title="World Designer canvas"></canvas>
               <div id="selectionOverlay" class="hidden"><span id="selectionCount"></span></div>
+              <div id="eraserCursor" class="hidden" aria-hidden="true"></div>
               <div id="clonePreview" class="hidden" aria-label="Clone preview">
                 <canvas id="clonePreviewCanvas" class="pixelated"></canvas>
                 <div id="clonePreviewActions">
@@ -372,13 +401,13 @@
       worlds: { label: 'Worlds', folder: 'Orbs', layer: -1 }
     };
     const el = Object.fromEntries([
-      'app', 'toolsPanel', 'languageSelect', 'panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn', 'undoBtn',
+      'app', 'toolsPanel', 'languageSelect', 'panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn', 'bgWandBtn', 'undoBtn',
       'mobileDock', 'mobileBackdrop', 'mobileToolsBtn', 'mobileAssetsBtn', 'closeToolsPanelBtn', 'openSettingsBtn', 'mobileUndoBtn', 'worldSettings',
-      'stackToggle', 'usedPalette', 'gridWidth', 'gridHeight', 'outputWidth', 'sizeLabel',
+      'stackToggle', 'eraserSizeControl', 'eraserSize', 'autoRemoveBgBtn', 'bgTolerance', 'bgToleranceValue', 'gridToggle', 'jsonPaste', 'loadPastedJSONBtn', 'usedPalette', 'gridWidth', 'gridHeight', 'outputWidth', 'sizeLabel',
       'createGridBtn', 'jsonInput', 'saveImageBtn', 'saveProjectBtn',
       'blockInput', 'blockPreview', 'uploadCategory', 'worldBackgroundInput',
       'designer', 'designerHeader', 'selectionLabel', 'zoomOutBtn', 'zoomInBtn', 'fitBtn', 'fullscreenBtn',
-      'canvasViewport', 'canvasStage', 'resultCanvas', 'selectionOverlay', 'selectionCount',
+      'canvasViewport', 'canvasStage', 'resultCanvas', 'selectionOverlay', 'selectionCount', 'eraserCursor',
       'clonePreview', 'clonePreviewCanvas', 'clonePreviewActions', 'confirmCloneBtn', 'cancelCloneBtn',
       'reportSection', 'reportGrid', 'assetPanel', 'assetPanelToggle', 'closeAssetPanelBtn',
       'assetCategories', 'assetCountLabel', 'assetSearch', 'clearWorldBtn', 'assetGrid',
@@ -388,33 +417,33 @@
     const manifest = window.PIXEL_WORLDS_ASSETS || {};
     const images = new Map();
     const state = {
-      cols: 80, rows: 57, map: [], zoom: 1, autoFill: false,
+      cols: 80, rows: 57, map: [], zoom: 1, autoFill: false, showGrid: true, transparentEmpty: false, eraserSize: 4, removingBg: false,
       assets: [], uploads: [], byId: new Map(), bySrc: new Map(),
       brush: 'pan', worldAsset: null, customWorld: null,
       category: 'blocks', page: 0, search: '',
       undo: [], stroke: null, lastCell: '',
       pointer: null, pointers: new Map(), pinch: null,
       selection: null, draft: null, preview: null, renderFrame: 0, fallbackFullscreen: false,
-      lang: (navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en', status: { key: 'selectAssetHint', vars: {} }
+      lang: 'en', status: { key: 'selectAssetHint', vars: {} }
     };
 
     const translations = {
       tr: {
         madeBy: 'Hazırlayan', tools: 'Araçlar', move: 'Taşı', moveTitle: 'Dünyayı hareket ettir', eraser: 'Silgi', picker: 'Damlalık', pickerTitle: 'Blok seçici',
-        clone: 'Klonla', cloneTitle: 'Dikdörtgen alan seç ve klonla', undo: 'Geri al', undoTitle: 'Geri al / Ctrl+Z',
+        clone: 'Klonla', cloneTitle: 'Dikdörtgen alan seç ve klonla', wand: 'Sihirli Değnek', wandTitle: 'Dokunarak arka planı kaldır', undo: 'Geri al', undoTitle: 'Geri al / Ctrl+Z',
         stackBlocks: 'Blokları üst üste koy', cloneHelp: 'Klonla: sürükleyip seç, kopyayı konumlandır, ✓ ile onayla.',
         usedAssets: 'Kullanılan görseller', designer: 'World Designer', settings: 'Dünya Ayarları ve Proje',
         widthBlocks: 'Genişlik (Blok)', heightBlocks: 'Yükseklik (Blok)', outputWidth: 'Çıktı Genişliği (px)',
         newWorld: 'Yeni Dünya', loadProject: 'Proje Yükle', saveProject: 'Projeyi Kaydet', savePNG: 'PNG Kaydet',
         uploadImages: 'Özel Görsel Yükle', category: 'Kategori', customBG: 'Özel Dünya Arka Planı (İsteğe bağlı)',
-        fit: 'Sığdır', fullscreen: 'Tam Ekran', exitFullscreen: 'Tam Ekrandan Çık', zoomIn: 'Yakınlaştır', zoomOut: 'Uzaklaştır',
+        fit: 'Sığdır', grid: 'Izgara', eraserSize: 'Silgi boyutu', removeBackground: 'Arka Planı Kaldır', bgSensitivity: 'Hassasiyet', pasteJSON: 'JSON metnini yapıştır', pasteJSONHint: 'JSON içeriğini buraya yapıştırın...', loadPastedJSON: 'Yapıştırılan JSON’u Yükle', fullscreen: 'Tam Ekran', exitFullscreen: 'Tam Ekrandan Çık', zoomIn: 'Yakınlaştır', zoomOut: 'Uzaklaştır',
         canvasTitle: 'World Designer çalışma alanı', mobileHelp: 'Dokunarak çiz. Taşı ile sürükle. İki parmakla yakınlaştır. Klonla için alan seçip ✓ ile onayla.',
         assets: 'Pixel Worlds Görselleri', assetsShort: 'Görseller', close: 'Kapat', search: 'Görsel ara...', clearBG: 'Arka Planı Sil',
         catAll: 'Tümü', catBlocks: 'Bloklar', catBackgrounds: 'Arka Planlar', catProps: 'Eşyalar', catWorlds: 'Dünyalar',
         noAssets: 'Görsel bulunamadı.', noUsedAssets: 'Henüz görsel yerleştirilmedi.', removeAsset: 'Görseli kaldır',
         matchingAssets: '{count} eşleşen görsel', sizeInfo: '{cols} × {rows} blok → {width} × {height} px. Blok ölçüleri Yeni Dünya ile uygulanır.',
         selectAssetHint: 'Katalogdan bir görsel seçin.', toolPan: 'Taşı: sürükleyerek hareket ettir.',
-        toolEraser: 'Silgi: sürükleyerek sil.', toolPicker: 'Damlalık: bir görsele dokunarak seç.',
+        toolEraser: 'Silgi: seçilen boyuttaki kareleri silmek için sürükle.', toolWand: 'Sihirli değnek: temizlemek istediğin arka plana dokun.', bgBusy: 'Arka plan analiz ediliyor...', bgRemoved: '{count} arka plan karesi kaldırıldı.', bgNoMatch: 'Eşleşen arka plan bulunamadı.', bgTooMuch: 'Neredeyse tüm görsel arka plan olarak algılandı; hassasiyeti azalt.', bgError: 'Arka plan kaldırılamadı: {error}', toolPicker: 'Damlalık: bir görsele dokunarak seç.',
         toolClone: 'Klonla: kopyalanacak alanı sürükleyerek seç.', worldSelected: 'Dünya arka planı: {name}',
         assetSelected: '{category}: {name}', cloneSelected: '{w} × {h} hücre seçildi. Kopyayı yerleştirmek için bir konuma dokun.',
         clonePreviewHint: 'Klon önizlemesi: basılı tutup sürükle; ✓ onaylar, × iptal eder.',
@@ -426,20 +455,20 @@
       },
       en: {
         madeBy: 'Made by', tools: 'Tools', move: 'Move', moveTitle: 'Move / Pan', eraser: 'Eraser', picker: 'Picker', pickerTitle: 'Color Picker',
-        clone: 'Clone', cloneTitle: 'Select and clone area', undo: 'Undo', undoTitle: 'Undo / Ctrl+Z',
+        clone: 'Clone', cloneTitle: 'Select and clone area', wand: 'Magic Wand', wandTitle: 'Tap to remove background', undo: 'Undo', undoTitle: 'Undo / Ctrl+Z',
         stackBlocks: 'Stack Blocks', cloneHelp: 'Clone: drag to select, position the copy, then confirm with ✓.',
         usedAssets: 'Used Assets', designer: 'World Designer', settings: 'World Settings & Project',
         widthBlocks: 'Width (Blocks)', heightBlocks: 'Height (Blocks)', outputWidth: 'Output Width (px)',
         newWorld: 'New World', loadProject: 'Load Project', saveProject: 'Save Project', savePNG: 'Save PNG',
         uploadImages: 'Upload Custom Images', category: 'Category', customBG: 'Custom World Background (Optional)',
-        fit: 'Fit', fullscreen: 'Fullscreen', exitFullscreen: 'Exit Fullscreen', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+        fit: 'Fit', grid: 'Grid', eraserSize: 'Eraser size', removeBackground: 'Remove Background', bgSensitivity: 'Sensitivity', pasteJSON: 'Paste JSON project', pasteJSONHint: 'Paste the full JSON here...', loadPastedJSON: 'Load pasted JSON', fullscreen: 'Fullscreen', exitFullscreen: 'Exit Fullscreen', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
         canvasTitle: 'World Designer canvas', mobileHelp: 'Tap to draw. Drag with Move to pan. Pinch to zoom. Clone: select an area, then confirm ✓.',
         assets: 'Pixel Worlds Assets', assetsShort: 'Assets', close: 'Close', search: 'Search assets...', clearBG: 'Clear BG',
         catAll: 'All', catBlocks: 'Blocks', catBackgrounds: 'Backgrounds', catProps: 'Props', catWorlds: 'Worlds',
         noAssets: 'No assets found.', noUsedAssets: 'No assets placed yet.', removeAsset: 'Remove asset',
         matchingAssets: '{count} matching assets', sizeInfo: '{cols} × {rows} blocks → {width} × {height} px. New World applies block dimensions.',
         selectAssetHint: 'Select an asset from the catalog.', toolPan: 'Move: drag to pan.',
-        toolEraser: 'Eraser: drag to erase.', toolPicker: 'Picker: tap an asset to select it.',
+        toolEraser: 'Eraser: drag to clear the selected area size.', toolWand: 'Magic wand: tap the background area to remove.', bgBusy: 'Detecting background...', bgRemoved: 'Removed {count} background cells.', bgNoMatch: 'No matching background was found.', bgTooMuch: 'Nearly the entire image was detected as background; lower sensitivity.', bgError: 'Unable to remove background: {error}', toolPicker: 'Picker: tap an asset to select it.',
         toolClone: 'Clone: drag over an area to select it.', worldSelected: 'World background: {name}',
         assetSelected: '{category}: {name}', cloneSelected: 'Selected {w} × {h} cells. Tap a destination to preview the copy.',
         clonePreviewHint: 'Clone preview: press and drag to move; ✓ confirms, × cancels.',
@@ -575,6 +604,23 @@
       const y = Math.floor((event.clientY - rect.top) * state.rows / rect.height);
       return x >= 0 && y >= 0 && x < state.cols && y < state.rows ? { x, y } : null;
     }
+    function updateEraserCursor(position){
+      if(state.brush!=='eraser'||!position){el.eraserCursor.classList.add('hidden');return;}
+      const n=state.eraserSize;
+      const x0=Math.max(0,position.x-Math.floor((n-1)/2));
+      const y0=Math.max(0,position.y-Math.floor((n-1)/2));
+      const x1=Math.min(state.cols,x0+n),y1=Math.min(state.rows,y0+n);
+      const canvas=el.resultCanvas;
+      const sw=parseFloat(canvas.style.width)||canvas.width;
+      const sh=parseFloat(canvas.style.height)||canvas.height;
+      const left=parseFloat(canvas.style.left)||0;
+      const top=parseFloat(canvas.style.top)||0;
+      el.eraserCursor.style.left=`${left+x0*sw/state.cols}px`;
+      el.eraserCursor.style.top=`${top+y0*sh/state.rows}px`;
+      el.eraserCursor.style.width=`${(x1-x0)*sw/state.cols}px`;
+      el.eraserCursor.style.height=`${(y1-y0)*sh/state.rows}px`;
+      el.eraserCursor.classList.remove('hidden');
+    }
     function fitCanvas(center = false) {
       const canvas = el.resultCanvas;
       const viewport = el.canvasViewport;
@@ -592,7 +638,7 @@
       canvas.style.height = `${height}px`;
       canvas.style.left = `${Math.round((stageW - width) / 2)}px`;
       canvas.style.top = `${Math.round((stageH - height) / 2)}px`;
-      updateSelectionOverlay();
+      updateSelectionOverlay(); updateEraserCursor(null);
       if (center) requestAnimationFrame(() => {
         viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
         viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
@@ -603,10 +649,60 @@
       state.renderFrame = requestAnimationFrame(() => renderScene(false));
     }
     function activeWorld() { return state.customWorld || state.worldAsset; }
+    // In grid-off mode, normalize only low-detail tiles with repeating edge lighting.
+    // Detailed bricks, plates and transparent sprites remain unchanged.
+    const cleanTextureCache = new WeakMap();
+    function cleanTexture(img) {
+      if (cleanTextureCache.has(img)) return cleanTextureCache.get(img);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (w < 16 || h < 16 || w > 128 || h > 128) {
+        cleanTextureCache.set(img, img); return img;
+      }
+      try {
+        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+        const painter = canvas.getContext('2d', { willReadFrequently: true });
+        painter.drawImage(img, 0, 0, w, h);
+        const pixels = painter.getImageData(0, 0, w, h), data = pixels.data;
+        let minAlpha = 255;
+        for (let i = 3; i < data.length; i += 4) minAlpha = Math.min(minAlpha, data[i]);
+        if (minAlpha < 32) { cleanTextureCache.set(img, img); return img; }
+        const channels = minAlpha === 255 ? 3 : 4;
+        const columns = new Float64Array(w * channels), rows = new Float64Array(h * channels), totals = new Float64Array(channels);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          for (let c = 0; c < channels; c++) {
+            columns[x * channels + c] += data[i + c]; rows[y * channels + c] += data[i + c]; totals[c] += data[i + c];
+          }
+        }
+        for (let i = 0; i < columns.length; i++) columns[i] /= h;
+        for (let i = 0; i < rows.length; i++) rows[i] /= w;
+        for (let i = 0; i < channels; i++) totals[i] /= w * h;
+        let detail = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const value = data[i + c] - columns[x * channels + c] - rows[y * channels + c] + totals[c];
+            detail += value * value;
+          }
+        }
+        if (Math.sqrt(detail / (w * h * 3)) > 9) { cleanTextureCache.set(img, img); return img; }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          for (let c = 0; c < channels; c++) {
+            const v = data[i + c] - columns[x * channels + c] - rows[y * channels + c] + 2 * totals[c];
+            data[i + c] = Math.round(clamp(v, 0, 255));
+          }
+        }
+        painter.putImageData(pixels, 0, 0);
+        cleanTextureCache.set(img, canvas);
+        return canvas;
+      } catch (error) { cleanTextureCache.set(img, img); return img; }
+    }
     function renderScene(exporting = false) {
       const canvas = el.resultCanvas;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
+      el.canvasViewport.classList.toggle('transparent-workspace', state.transparentEmpty);
       const world = activeWorld();
       const image = world && getImage(world.src);
       if (image) {
@@ -614,7 +710,7 @@
         const sw = canvas.width / scale;
         const sh = canvas.height / scale;
         ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
-      } else {
+      } else if (!state.transparentEmpty) {
         for (let y = 0; y < state.rows; y++) {
           for (let x = 0; x < state.cols; x++) {
             const r = cellRect(x, y);
@@ -630,10 +726,11 @@
           const r = cellRect(x, y);
           for (const asset of sortedStack(stack)) {
             const img = getImage(asset.src);
-            if (img) ctx.drawImage(img, r.x, r.y, r.w, r.h);
+            if (img) ctx.drawImage(state.showGrid ? img : cleanTexture(img), r.x, r.y, r.w, r.h);
           }
         }
       }
+      if (!state.showGrid) return;
       const rect = canvas.getBoundingClientRect();
       const lineX = exporting || !rect.width ? 1 : Math.max(1, Math.round(canvas.width / rect.width));
       const lineY = exporting || !rect.height ? 1 : Math.max(1, Math.round(canvas.height / rect.height));
@@ -649,12 +746,13 @@
     }
     function allAssets() { return [...state.assets, ...state.uploads]; }
     function updateToolHighlight() {
-      const names = { pan: 'panBtn', eraser: 'eraserBtn', picker: 'pickerBtn', clone: 'cloneBtn' };
-      for (const id of ['panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn']) {
+      const names = { pan: 'panBtn', eraser: 'eraserBtn', picker: 'pickerBtn', clone: 'cloneBtn', wand: 'bgWandBtn' };
+      for (const id of ['panBtn', 'eraserBtn', 'pickerBtn', 'cloneBtn', 'bgWandBtn']) {
         el[id].classList.toggle('selected-item', id === names[state.brush]);
       }
     }
     function selectTool(tool) {
+      el.eraserSizeControl.classList.toggle('hidden', tool !== 'eraser');
       if (tool === 'clone') {
         if (state.brush === 'clone') resetSelection();
         state.brush = 'clone';
@@ -662,7 +760,7 @@
       } else {
         state.brush = tool;
         resetSelection();
-        setStatus(tool === 'pan' ? 'toolPan' : tool === 'eraser' ? 'toolEraser' : 'toolPicker');
+        setStatus(tool === 'pan' ? 'toolPan' : tool === 'eraser' ? 'toolEraser' : tool === 'wand' ? 'toolWand' : 'toolPicker');
       }
       updateToolHighlight();
       renderAssetPanel();
@@ -775,7 +873,12 @@
     function undo() {
       const action = state.undo.pop();
       if (!action) return;
-      if (action.type === 'world') {
+      if (action.type === 'bgRemove') {
+        state.worldAsset = action.worldAsset; state.customWorld = action.customWorld;
+        state.transparentEmpty = action.transparentEmpty;
+        state.showGrid = action.showGrid; el.gridToggle.checked = state.showGrid;
+        for (const change of action.changes) state.map[change.y][change.x] = cloneStack(change.stack);
+      } else if (action.type === 'world') {
         state.worldAsset = action.worldAsset;
         state.customWorld = action.customWorld;
       } else {
@@ -788,15 +891,58 @@
     function categoryMatches(stack, category) {
       return stack.map((item, index) => ({ item, index })).filter(entry => entry.item.category === category);
     }
+    const dirtyEraserCells=new Set();
+    let dirtyEraserPending=false;
+    function updateErasedCells(){
+      if(dirtyEraserPending)return;
+      dirtyEraserPending=true;
+      requestAnimationFrame(()=>{
+        dirtyEraserPending=false;
+        if(!dirtyEraserCells.size)return;
+        const values=[...dirtyEraserCells];dirtyEraserCells.clear();
+        if(activeWorld()) {requestRender();return;}
+        ctx.save();ctx.imageSmoothingEnabled=false;
+        const canvas=el.resultCanvas;
+        for(const value of values){
+          const [x,y]=value.split(':').map(Number),r=cellRect(x,y);
+          ctx.clearRect(r.x,r.y,r.w,r.h);
+          if(!state.transparentEmpty){
+            ctx.fillStyle=(x+y)%2?'#16213e':'#1a1a2e';
+            ctx.fillRect(r.x,r.y,r.w,r.h);
+          }
+          if(state.showGrid){
+            ctx.fillStyle='rgba(255,255,255,.24)';
+            const lineX=Math.max(1,Math.round(canvas.width/(canvas.clientWidth||canvas.width)));
+            const lineY=Math.max(1,Math.round(canvas.height/(canvas.clientHeight||canvas.height)));
+            if(x>0)ctx.fillRect(r.x-Math.floor(lineX/2),r.y,lineX,r.h);
+            if(x<state.cols-1)ctx.fillRect(r.x+r.w-Math.floor(lineX/2),r.y,lineX,r.h);
+            if(y>0)ctx.fillRect(r.x,r.y-Math.floor(lineY/2),r.w,lineY);
+            if(y<state.rows-1)ctx.fillRect(r.x,r.y+r.h-Math.floor(lineY/2),r.w,lineY);
+          }
+        }
+        ctx.restore();
+      });
+    }
     function modifyCell(position) {
       const key = `${position.x}:${position.y}`;
       if (state.lastCell === key) return;
       state.lastCell = key;
       const stack = cellStack(position.x, position.y);
       if (state.brush === 'eraser') {
-        if (!stack.length || !rememberCell(position.x, position.y)) return;
-        stack.splice(stack.lastIndexOf(topVisible(position.x, position.y)), 1);
-        requestRender();
+        const n = state.eraserSize;
+        const x0 = Math.max(0, position.x - Math.floor((n - 1) / 2));
+        const y0 = Math.max(0, position.y - Math.floor((n - 1) / 2));
+        let changed = false;
+        for (let y = y0; y < Math.min(state.rows, y0 + n); y++) {
+          for (let x = x0; x < Math.min(state.cols, x0 + n); x++) {
+            if (!cellStack(x, y).length) continue;
+            rememberCell(x, y);
+            state.map[y][x] = [];
+            dirtyEraserCells.add(`${x}:${y}`);
+            changed = true;
+          }
+        }
+        if (changed) updateErasedCells();
         return;
       }
       const asset = state.brush;
@@ -940,6 +1086,7 @@
       state.undo = [];
       state.worldAsset = null;
       state.customWorld = null;
+      state.transparentEmpty = false; state.showGrid = true; el.gridToggle.checked = true;
       state.zoom = 1;
       el.worldBackgroundInput.value = '';
       resetSelection();
@@ -979,6 +1126,8 @@
         state.map = blankMap(cols, rows);
         state.worldAsset = null;
         state.customWorld = null;
+        state.transparentEmpty = Boolean(project.transparentEmpty);
+        state.showGrid = project.showGrid !== false; el.gridToggle.checked = state.showGrid;
         state.undo = [];
         state.zoom = 1;
         state.pointers.clear();
@@ -1022,6 +1171,118 @@
         el.jsonInput.value = '';
       }
     }
+    // Photo Designer's browser-only background removal, adapted to layered World Designer cells.
+    function colorDistance(a, b) {
+      const dr=a[0]-b[0], dg=a[1]-b[1], db=a[2]-b[2];
+      return Math.sqrt(dr*dr*.3 + dg*dg*.5 + db*db*.2);
+    }
+    async function sampledCellColors() {
+      const n=4, w=state.cols*n, h=state.rows*n;
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const painter=canvas.getContext('2d',{willReadFrequently:true});
+      painter.imageSmoothingEnabled=true;
+      const sources=new Set();
+      const world=activeWorld();if(world?.src)sources.add(world.src);
+      for(const row of state.map)for(const stack of row)for(const item of stack)if(item.src)sources.add(item.src);
+      await Promise.all([...sources].map(waitForImage));
+      const bg=world&&getImage(world.src);
+      if(bg){
+        const scale=Math.max(w/bg.naturalWidth,h/bg.naturalHeight);
+        const sw=w/scale,sh=h/scale;
+        painter.drawImage(bg,(bg.naturalWidth-sw)/2,(bg.naturalHeight-sh)/2,sw,sh,0,0,w,h);
+      }
+      for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
+        for(const item of sortedStack(cellStack(x,y))){
+          const img=getImage(item.src);
+          if(img)painter.drawImage(img,x*n,y*n,n,n);
+        }
+      }
+      const pixels=painter.getImageData(0,0,w,h).data;
+      const colors=Array(state.cols*state.rows);
+      for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
+        const out=[0,0,0,0];
+        for(let yy=0;yy<n;yy++)for(let xx=0;xx<n;xx++){
+          const i=((y*n+yy)*w+x*n+xx)*4;
+          for(let c=0;c<4;c++)out[c]+=pixels[i+c]/(n*n);
+        }
+        colors[y*state.cols+x]=out;
+      }
+      return colors;
+    }
+    function backgroundMask(colors,seed,tolerance){
+      const w=state.cols,h=state.rows,length=w*h,groups=[];
+      const border=[];
+      for(let x=0;x<w;x++){border.push(x,(h-1)*w+x)}
+      for(let y=1;y<h-1;y++)border.push(y*w,y*w+w-1);
+      const roots=[];
+      if(seed){const idx=seed.y*w+seed.x;roots.push({ref:colors[idx],indices:[idx]});}
+      else {
+        for(const idx of border){
+          const color=colors[idx];if(color[3]<60)continue;
+          let best=null,delta=tolerance*.8;
+          for(const group of groups){const d=colorDistance(color,group.ref);if(d<delta){best=group;delta=d;}}
+          if(best){
+            best.indices.push(idx);
+            const count=best.indices.length;
+            for(let c=0;c<3;c++)best.ref[c]+=(color[c]-best.ref[c])/count;
+          }else groups.push({ref:color.slice(),indices:[idx]});
+        }
+        groups.sort((a,b)=>b.indices.length-a.indices.length);
+        const alphaIndices=border.filter(i=>colors[i][3]<60);
+        if(alphaIndices.length)roots.push({ref:[0,0,0,0],indices:alphaIndices});
+        const primary=groups[0];
+        for(const group of groups)if(group.indices.length>=Math.max(3,border.length*.1) &&
+          (group===primary||colorDistance(group.ref,primary.ref)<=tolerance*1.2))roots.push(group);
+      }
+      const mask=new Uint8Array(length);
+      for(const group of roots){
+        const queue=[];
+        for(const idx of group.indices)if(!mask[idx]){mask[idx]=1;queue.push(idx);}
+        for(let k=0;k<queue.length;k++){
+          const idx=queue[k],x=idx%w,y=Math.floor(idx/w);
+          const neighbors=[];
+          if(x>0)neighbors.push(idx-1);if(x<w-1)neighbors.push(idx+1);
+          if(y>0)neighbors.push(idx-w);if(y<h-1)neighbors.push(idx+w);
+          for(const next of neighbors){
+            if(mask[next])continue;
+            const color=colors[next],base=colors[idx];
+            if(group.ref[3]<60 ? color[3]<60 :
+              (color[3]<60||(colorDistance(color,group.ref)<=tolerance&&colorDistance(color,base)<=tolerance*1.35))){
+              mask[next]=1;queue.push(next);
+            }
+          }
+        }
+      }
+      return mask;
+    }
+    async function removeBackground(seed=null){
+      if(state.removingBg)return;
+      state.removingBg=true;el.autoRemoveBgBtn.disabled=true;
+      setStatus('bgBusy');
+      try {
+        const mask=backgroundMask(await sampledCellColors(),seed,Number(el.bgTolerance.value));
+        const before=[];let candidateCount=0;
+        for(let y=0;y<state.rows;y++)for(let x=0;x<state.cols;x++){
+          if(!mask[y*state.cols+x])continue;
+          candidateCount++;
+          const stack=cellStack(x,y);
+          if(stack.length)before.push({x,y,stack:cloneStack(stack)});
+        }
+        if(!before.length){setStatus('bgNoMatch');return;}
+        if(!seed&&candidateCount>state.cols*state.rows*.92){setStatus('bgTooMuch');return;}
+        state.undo.push({type:'bgRemove',changes:before,worldAsset:state.worldAsset,
+          customWorld:state.customWorld,transparentEmpty:state.transparentEmpty,showGrid:state.showGrid});
+        if(state.undo.length>MAX_UNDO)state.undo.shift();
+        for(const item of before)state.map[item.y][item.x]=[];
+        state.transparentEmpty=true;
+        state.worldAsset=null;state.customWorld=null;
+        state.showGrid=false;el.gridToggle.checked=false;
+        updateUndoButton();requestRender();renderDataPanels();
+        setStatus('bgRemoved',{count:before.length});
+      }catch(e){console.error(e);setStatus('bgError',{error:e.message});}
+      finally{state.removingBg=false;el.autoRemoveBgBtn.disabled=false;}
+    }
+
     function projectData() {
       const matrix = [];
       const used = new Map();
@@ -1035,7 +1296,7 @@
       return {
         version: 3, type: 'pixel-worlds-designer',
         width: state.cols, height: state.rows, outputWidth: el.resultCanvas.width,
-        stackBlocks: el.stackToggle.checked,
+        stackBlocks: el.stackToggle.checked, transparentEmpty: state.transparentEmpty, showGrid: state.showGrid,
         world: world ? { id: world.id, name: world.name, src: world.src, category: 'worlds' } : null,
         assets: [...used.values()],
         uploads: state.uploads.filter(a => !used.has(a.id)).map(a => ({ id: a.id, name: a.name, src: a.src, category: a.category })),
@@ -1050,11 +1311,18 @@
       a.click();
       a.remove();
     }
-    function saveProject() {
+    async function saveProject() {
+      const filename = `pixel-world-${Date.now()}.json`;
       const blob = new Blob([JSON.stringify(projectData())], { type: 'application/json' });
+      if (isCompact() && navigator.canShare && navigator.share) {
+        const file = new File([blob], filename, { type: 'application/json' });
+        try {
+          if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+        } catch (error) { if (error.name === 'AbortError') return; }
+      }
       const url = URL.createObjectURL(blob);
-      download(url, `pixel-world-${Date.now()}.json`);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      download(url, filename);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
     function waitForImage(src) {
       const ready = getImage(src);
@@ -1221,6 +1489,7 @@
     function processTap(position) {
       if (!position) return;
       if (state.brush === 'picker') return pickCell(position);
+      if (state.brush === 'wand') { removeBackground(position); return; }
       if (state.brush === 'pan') return;
       if (state.brush === 'eraser') {
         beginStroke(); modifyCell(position); commitStroke(); return;
@@ -1279,6 +1548,11 @@
         pickCell(position);
         return;
       }
+      if (state.brush === 'wand') {
+        state.pointer = { type: 'wand-pending', id: event.pointerId, start: position, clientX: event.clientX, clientY: event.clientY, moved: false };
+        event.preventDefault();
+        return;
+      }
       if (!el.stackToggle.checked && state.brush && typeof state.brush === 'object' && categoryMatches(cellStack(position.x, position.y), state.brush.category).length) {
         state.pointer = { type: 'delete-pending', id: event.pointerId, start: position,
           clientX: event.clientX, clientY: event.clientY, moved: false };
@@ -1290,6 +1564,7 @@
       event.preventDefault();
     }
     function handlePointerMove(event) {
+      if (state.brush==='eraser') updateEraserCursor(gridPosition(event));
       if (event.pointerType === 'touch' && state.pointers.has(event.pointerId)) {
         state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (state.pointers.size >= 2) {
@@ -1327,6 +1602,10 @@
         event.preventDefault();
         return;
       }
+      if (action.type === 'wand-pending') {
+        if (Math.hypot(event.clientX - action.clientX, event.clientY - action.clientY) > DRAG_LIMIT) action.moved = true;
+        return;
+      }
       if (action.type === 'delete-pending') {
         if (Math.hypot(event.clientX - action.clientX, event.clientY - action.clientY) > DRAG_LIMIT) action.moved = true;
         return;
@@ -1357,6 +1636,8 @@
         commitStroke();
       } else if (!cancelled && action.type === 'touch-pending') {
         processTap(gridPosition(event) || action.last);
+      } else if (!cancelled && action.type === 'wand-pending' && !action.moved) {
+        removeBackground(action.start);
       } else if (!cancelled && action.type === 'delete-pending' && !action.moved) {
         const position = gridPosition(event);
         if (position?.x === action.start.x && position?.y === action.start.y) deleteCategoryAt(position, state.brush.category);
@@ -1389,8 +1670,13 @@
       if (file) loadProject(file);
     });
     el.saveProjectBtn.addEventListener('click', saveProject);
+    el.loadPastedJSONBtn.addEventListener('click', () => { const raw = el.jsonPaste.value.trim(); if (raw) { try { loadProject(new File([raw], 'pasted-project.json', { type: 'application/json' })); } catch (e) { alert(t('projectError', { error: e.message })); } } });
+    el.eraserSize.addEventListener('change', () => { state.eraserSize = Number(el.eraserSize.value); updateEraserCursor(null); });
+    el.gridToggle.addEventListener('change', () => { state.showGrid = el.gridToggle.checked; requestRender(); });
+    el.bgTolerance.addEventListener('input', () => { el.bgToleranceValue.textContent = el.bgTolerance.value; });
+    el.autoRemoveBgBtn.addEventListener('click', () => removeBackground());
     el.saveImageBtn.addEventListener('click', saveImage);
-    for (const [button, tool] of [[el.panBtn,'pan'], [el.eraserBtn,'eraser'], [el.pickerBtn,'picker'], [el.cloneBtn,'clone']]) {
+    for (const [button, tool] of [[el.panBtn,'pan'], [el.eraserBtn,'eraser'], [el.pickerBtn,'picker'], [el.cloneBtn,'clone'], [el.bgWandBtn,'wand']]) {
       button.addEventListener('click', () => { selectTool(tool); if (isCompact()) closeMobilePanels(); });
     }
     el.languageSelect.addEventListener('change', () => {
@@ -1482,6 +1768,7 @@
     el.canvasViewport.addEventListener('contextmenu', event => event.preventDefault());
     el.canvasViewport.addEventListener('pointerdown', handlePointerDown);
     el.canvasViewport.addEventListener('pointermove', handlePointerMove);
+    el.canvasViewport.addEventListener('pointerleave', () => updateEraserCursor(null));
     el.canvasViewport.addEventListener('pointerup', event => handlePointerUp(event));
     el.canvasViewport.addEventListener('pointercancel', event => handlePointerUp(event, true));
     document.addEventListener('keydown', event => {
